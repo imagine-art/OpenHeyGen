@@ -2,7 +2,7 @@
 import type { Project } from '@openheygen/contracts';
 import { buildTimeline, createPreview, type PreviewHandle, type StudioStore } from '@openheygen/studio-core';
 
-export interface PlayerSnapshot { /** Seconds from the start of the selected scene. */ time: number; playing: boolean; loading: boolean; /** What you hear in the studio, 0 to 1. The export is not changed. */ volume: number }
+export interface PlayerSnapshot { /** Seconds from the start of the selected scene. */ time: number; playing: boolean; loading: boolean; /** What you hear in the studio, 0 to 1. The export is not changed. */ volume: number; /** How fast the preview plays. The export is not changed. */ rate: number }
 
 /** The preview has no volume of its own, so the voices and music it is given are made quieter. */
 const atVolume = (p: Project, v: number): Project => (v === 1 ? p : {
@@ -12,7 +12,7 @@ const atVolume = (p: Project, v: number): Project => (v === 1 ? p : {
 
 export class Player {
   canvas: HTMLCanvasElement | null = null;
-  private snap: PlayerSnapshot = { time: 0, playing: false, loading: false, volume: 1 };
+  private snap: PlayerSnapshot = { time: 0, playing: false, loading: false, volume: 1, rate: 1 };
   private listeners = new Set<() => void>();
   private project: Project; private sceneId: string;
   private handle: PreviewHandle | null = null;
@@ -45,6 +45,7 @@ export class Player {
     this.set({ volume }); clearTimeout(this.reload);
     this.reload = setTimeout(() => { const active = this.snap.playing || this.snap.loading; this.drop(); if (active) void this.play(); }, 200);
   }
+  setRate(rate: number): void { this.set({ rate }); void this.handle?.setRate(rate).catch(this.onError); }
   destroy(): void { clearTimeout(this.reload); this.drop(); this.canvas = null; }
 
   private get start(): number { return buildTimeline(this.project).sceneStarts[this.project.scenes.findIndex((s) => s.id === this.sceneId)] ?? 0; }
@@ -65,6 +66,7 @@ export class Player {
         });
         if (turn !== this.turn) { handle.destroy(); return; }
         this.handle = handle;
+        await handle.setRate(this.snap.rate);
       }
       await this.handle.seek(this.start + this.snap.time);
       if (turn === this.turn) await this.handle?.play();

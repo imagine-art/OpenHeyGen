@@ -3,12 +3,11 @@ import { createScene } from '@openheygen/studio-core';
 import { Slider } from '@openheygen/ui-theme';
 import { ChevronDown, Music2, Pause, Play, Plus, TriangleAlert, Volume1, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { StubButton } from '../stubs/ui.tsx';
 import { PROBLEM_LABEL, useEditor, usePlayer } from './context.tsx';
 import { percent } from './controls.tsx';
 import { Thumb } from './frames.tsx';
 import { stamp } from './geometry.ts';
-import { Popover } from './menu.tsx';
+import { MenuItem, Popover } from './menu.tsx';
 import type { EditorState } from './state.ts';
 
 /** A new scene keeps the presenter and look of the one before it, but not its words or recording. */
@@ -35,6 +34,13 @@ function Volume() {
   </div>}</Popover>;
 }
 
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+function Speed() {
+  const { player } = useEditor(); const rate = usePlayer(player, (s) => s.rate);
+  return <Popover menu label={`Preview speed, ${rate}x`} title="Preview speed. The exported video keeps its normal speed." className="ed-chip ed-speed" width={120}
+    trigger={<>{rate}x<ChevronDown size={12} aria-hidden="true" /></>}>{(close) => SPEEDS.map((v) => <MenuItem key={v} checked={v === rate} onClick={() => { player.setRate(v); close(); }}>{v}x</MenuItem>)}</Popover>;
+}
+
 /** Shows how far into the selected scene the picture on the canvas is. */
 function Playhead({ length }: { length: number }) {
   const { player } = useEditor(); const at = usePlayer(player, (s) => Math.round((s.time / length) * 200) / 200);
@@ -48,7 +54,7 @@ export function Strip() {
   useEffect(() => { lane.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [scene.id, open]);
   const lengthOf = (i: number) => (timeline.sceneStarts[i + 1] ?? timeline.duration) - timeline.sceneStarts[i]!;
   return <section className={`ed-strip ${open ? '' : 'shut'}`} aria-label="Scenes">
-    <div className="ed-transport"><PlayButton /><Time /><StubButton stub="studio-preview-speed" className="ed-chip ed-speed" aria-label="Preview speed, 1x">1x<ChevronDown size={12} aria-hidden="true" /></StubButton><Volume />
+    <div className="ed-transport"><PlayButton /><Time /><Speed /><Volume />
       <button type="button" className="ed-fold" aria-label={open ? 'Hide the scenes' : 'Show the scenes'} title={open ? 'Hide the scenes' : 'Show the scenes'} aria-expanded={open} onClick={() => setOpen(!open)}><ChevronDown size={16} /></button></div>
     {open ? <div className="ed-scenes"><div ref={lane} className="ed-lane">
       <ol>{project.scenes.map((s, i) => { const found = problems.get(s.id)?.[0]; const seconds = lengthOf(i); const estimated = !live.scenes[i]?.take; const length = `${seconds.toFixed(1)}s`; return <li key={s.id}>

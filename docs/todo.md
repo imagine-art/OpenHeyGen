@@ -97,14 +97,6 @@ Makes the selected layer fade, slide or grow when it appears and disappears.
 - Can run in the browser
 - Start in [apps/web/src/editor/toolbar.tsx](../apps/web/src/editor/toolbar.tsx), id `studio-motion`
 
-### Preview speed
-
-Plays the preview slower or faster. The exported video keeps its normal speed.
-
-- Needs: A rate on createPreview that moves the clock, the sound and the scene videos together.
-- Can run in the browser
-- Start in [packages/studio-core/src/render.ts](../packages/studio-core/src/render.ts), id `studio-preview-speed`
-
 ## Projects and sharing
 
 ### Share a project

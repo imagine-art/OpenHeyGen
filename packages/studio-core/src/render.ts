@@ -52,6 +52,8 @@ class Player {
   readonly timeline: Timeline;
   playing = false;
   private position = 0;
+  /** Seconds of the project played per second of the clock. Only the preview changes it. */
+  private rate = 1;
   private startedAt = 0; private startedFrom = 0;
   private destroyed = false;
   /** Goes up on every play, pause and seek, so slow work from an older one is ignored. */
@@ -81,7 +83,7 @@ class Player {
     if (!this.playing) return this.position;
     // In preview, sound reaches the ear a little after the clock (more with wireless headphones).
     const late = this.hooks.strict ? 0 : this.audio.outputLatency || 0;
-    return Math.min(this.timeline.duration, Math.max(this.startedFrom, this.startedFrom + this.audio.currentTime - this.startedAt - late));
+    return Math.min(this.timeline.duration, Math.max(this.startedFrom, this.startedFrom + (this.audio.currentTime - this.startedAt - late) * this.rate));
   }
 
   /** `onStart` runs at the exact moment sound is scheduled. */
@@ -130,6 +132,13 @@ class Player {
       await this.show(target, turn);
       if (resume && turn === this.turn) await this.play();
     } catch (error) { this.pause(); throw error; }
+  }
+  /** While playing, everything is scheduled again from the same moment at the new speed. */
+  async setRate(rate: number): Promise<void> {
+    if (!Number.isFinite(rate) || rate <= 0 || rate === this.rate) return;
+    const at = this.time;
+    this.rate = rate;
+    if (this.playing) await this.seek(at);
   }
   destroy(): void {
     if (this.destroyed) return;
@@ -189,12 +198,14 @@ class Player {
   }
 
   private schedule(onStart?: () => void): void {
-    const from = this.position; const { clips, duration } = this.timeline;
+    const from = this.position; const { clips, duration } = this.timeline; const { rate } = this;
     const at = this.audio.currentTime + 0.03;
     this.startedAt = at; this.startedFrom = from;
+    /** When the clock reaches a moment of the project. */
+    const when = (sec: number) => at + (sec - from) / rate;
     onStart?.();
     const gain = (value: number) => { const g = this.audio.createGain(); g.gain.value = value; g.connect(this.output); this.nodes.push(g); return g; };
-    const source = (buffer: AudioBuffer, to: AudioNode) => { const s = this.audio.createBufferSource(); s.buffer = buffer; s.connect(to); this.sources.push(s); this.nodes.push(s); return s; };
+    const source = (buffer: AudioBuffer, to: AudioNode) => { const s = this.audio.createBufferSource(); s.buffer = buffer; s.playbackRate.value = rate; s.connect(to); this.sources.push(s); this.nodes.push(s); return s; };
     const sceneGains = new Map<number, GainNode>();
     for (const clip of clips) {
       const buffer = clip.segment && this.speech.get(clip.segment.audioAssetId);
@@ -202,15 +213,15 @@ class Player {
       if (!buffer || skip >= clip.duration) continue;
       let to = sceneGains.get(clip.sceneIndex);
       if (!to) sceneGains.set(clip.sceneIndex, to = gain(Math.max(0, Math.min(2, this.project.scenes[clip.sceneIndex]!.voice?.volume ?? 1))));
-      source(buffer, to).start(at + Math.max(0, clip.start - from), skip, clip.duration - skip);
+      source(buffer, to).start(Math.max(at, when(clip.start)), skip, clip.duration - skip);
     }
     if (!this.music || !this.project.music) return;
-    const full = Math.max(0, Math.min(1, this.project.music.volume)); const end = at + duration - from;
+    const full = Math.max(0, Math.min(1, this.project.music.volume)); const end = when(duration);
     const ranges = speechRanges(this.project);
     const music = gain(ranges.some((r) => r.start <= from && from < r.end) ? full * MUSIC_DUCK : full);
     for (const r of ranges) {
-      if (r.start > from) music.gain.setTargetAtTime(full * MUSIC_DUCK, Math.max(at, at + r.start - from - 0.15), 0.12);
-      if (r.end > from) music.gain.setTargetAtTime(full, at + r.end - from, 0.3);
+      if (r.start > from) music.gain.setTargetAtTime(full * MUSIC_DUCK, Math.max(at, when(r.start) - 0.15), 0.12);
+      if (r.end > from) music.gain.setTargetAtTime(full, when(r.end), 0.3);
     }
     const fade = this.audio.createGain(); this.nodes.push(fade);
     music.disconnect(); music.connect(fade); fade.connect(this.output);
@@ -235,7 +246,7 @@ class Player {
     for (const [i, v] of this.videos) if (i !== index) v.el.pause();
     if (video && !video.failed) {
       if (!video.ready) { void this.waitForVideo(video, clip, index, time); return; }
-      video.follow(time - clip.start);
+      video.follow(time - clip.start, this.rate);
     }
     if (video?.failed && this.hooks.strict) { this.fail(this.videoError(index)); return; }
     this.draw(time, index);
@@ -306,7 +317,7 @@ export async function createPreview(canvas: HTMLCanvasElement, project: Project,
   const player = await loadPlayer({ canvas, project: await withCurrentTakes(project), store, hooks: { strict: false, ...(onTime ? { onTime } : {}) }, output: (a) => a.destination });
   await player.seek(0);
   return {
-    play: () => player.play(), pause: () => player.pause(), seek: (sec) => player.seek(sec), destroy: () => player.destroy(),
+    play: () => player.play(), pause: () => player.pause(), seek: (sec) => player.seek(sec), setRate: (rate) => player.setRate(rate), destroy: () => player.destroy(),
     durationSec: player.timeline.duration,
   };
 }

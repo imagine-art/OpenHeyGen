@@ -36,9 +36,4 @@ export const studio = {
     will: 'Makes the selected layer fade, slide or grow when it appears and disappears.',
     needs: 'Motion settings on layers in the contracts package, drawn by drawFrame in studio-core so that preview and export look the same.',
   },
-  'studio-preview-speed': {
-    title: 'Preview speed', runs: 'page', start: 'packages/studio-core/src/render.ts',
-    will: 'Plays the preview slower or faster. The exported video keeps its normal speed.',
-    needs: 'A rate on createPreview that moves the clock, the sound and the scene videos together.',
-  },
 } as const satisfies StubList;

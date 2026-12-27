@@ -61,12 +61,12 @@ export class FrameVideo {
     return !this.failed;
   }
   /** Keeps the picture with the voice. Small drift is corrected by speed, large drift by a jump. */
-  follow(sec: number): void {
+  follow(sec: number, rate = 1): void {
     const { el } = this;
     if (this.failed || !this.ready || sec >= el.duration) return;
     const drift = el.currentTime - sec;
     if (Math.abs(drift) > 0.3) el.currentTime = sec;
-    else el.playbackRate = Math.abs(drift) > 0.04 ? Math.max(0.85, Math.min(1.15, 1 - drift)) : 1;
+    else el.playbackRate = rate * (Math.abs(drift) > 0.04 ? Math.max(0.85, Math.min(1.15, 1 - drift / rate)) : 1);
     if (el.paused && !el.ended) el.play().catch(() => undefined);
   }
   destroy(): void {
