@@ -25,6 +25,7 @@ try {
   const voices = plugins.filter((p) => p.stage === 'voice');
   say(`  Voices        ${voices.map((p) => `${p.name}, ${p.voices.length} voices`).join('; ') || 'none installed'}`);
   say(`  Talking photo ${runner.photoPlugin ? runner.photoPlugin.name : 'none installed. See apps/runner/README.md'}`);
+  say(`  From code     ${runner.browser ? `POST /v1/renders, drawn by ${runner.browser}` : 'not available. Install Chrome or Edge, or use --browser'}`);
   if (skipped.length) { say('\nPlugins not loaded'); for (const s of skipped) say(`  ${s.dir}\n    ${s.why.join('\n    ')}`); }
   if (warnings.length) { say('\nCheck before you publish'); for (const w of warnings) say(`  ${w}`); }
   say('\nPress Ctrl+C to stop.');

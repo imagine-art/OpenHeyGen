@@ -46,15 +46,18 @@ export class Jobs {
     }
   }
 
-  isFull(plugin) { return (plugin.gpu ? this.gpu : this.cpu).full; }
+  #queue(plugin) { return plugin.queue ?? (plugin.gpu ? this.gpu : this.cpu); }
+  isFull(plugin) { return this.#queue(plugin).full; }
+  /** A private place for a file that arrives before its job starts. Pass it to start() as one of files. */
+  stage() { return join(this.#root, `upload-${randomUUID()}`); }
 
   /** work({dir, signal}) runs when it reaches the front. The time limit starts then, not while waiting. */
-  async #execute(plugin, work, controller, dir, onStart) {
+  async #execute(plugin, work, controller, dir, onStart, progress) {
     const seconds = plugin.limits.timeoutSec ?? (plugin.stage === 'voice' ? 120 : 3600);
-    return (plugin.gpu ? this.gpu : this.cpu).run(async () => {
+    return this.#queue(plugin).run(async () => {
       onStart?.();
       const timer = setTimeout(() => controller.abort(new RunnerError(504, 'timeout', `This took longer than the ${seconds} second limit, so it was stopped. Try a shorter scene, or raise limits.timeoutSec in the plugin.`)), seconds * 1000);
-      try { await mkdir(dir, { mode: 0o700 }); return await work({ dir, signal: controller.signal }); } finally { clearTimeout(timer); }
+      try { await mkdir(dir, { mode: 0o700 }); return await work({ dir, signal: controller.signal, progress }); } finally { clearTimeout(timer); }
     }, controller.signal);
   }
   #track(promise) { this.#running.add(promise); promise.finally(() => this.#running.delete(promise)); return promise; }
@@ -73,15 +76,15 @@ export class Jobs {
     return all;
   }
 
-  /** For long work. Returns an id at once. */
-  start(plugin, work) {
+  /** For long work. Returns an id at once. files are deleted when it ends, even if it never ran. */
+  start(plugin, work, { files = [] } = {}) {
     const id = randomUUID(); const dir = join(this.#root, id);
     const job = { status: 'queued', controller: new AbortController(), dir, result: null, error: undefined };
     this.#jobs.set(id, job); this.#controllers.add(job.controller);
-    this.#track(this.#execute(plugin, work, job.controller, dir, () => { job.status = 'running'; }).then(
+    this.#track(this.#execute(plugin, work, job.controller, dir, () => { job.status = 'running'; }, (part) => { job.progress = part; }).then(
       (result) => { if (job.controller.signal.aborted) return rm(dir, { recursive: true, force: true }); job.result = result; job.status = 'done'; },
       (e) => { job.status = 'failed'; job.error = e instanceof RunnerError ? e.message : 'The job failed for an unexpected reason.'; return rm(dir, { recursive: true, force: true }); },
-    ).catch(() => {}).finally(() => { this.#controllers.delete(job.controller); setTimeout(() => this.remove(id).catch(() => {}), this.keepMs).unref(); }));
+    ).catch(() => {}).finally(async () => { for (const f of files) await rm(f, { force: true }).catch(() => {}); this.#controllers.delete(job.controller); setTimeout(() => this.remove(id).catch(() => {}), this.keepMs).unref(); }));
     return id;
   }
 

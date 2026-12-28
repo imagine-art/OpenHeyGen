@@ -1,12 +1,14 @@
-import { createReadStream } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
 import { stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { findBrowser } from './browser.mjs';
 import { tokenMatches } from './config.mjs';
 import { RunnerError } from './errors.mjs';
 import { Jobs } from './jobs.mjs';
 import { identify } from './media.mjs';
+import { Renders } from './renders.mjs';
 import { runPlugin } from './run.mjs';
 import { serveStatic } from './static.mjs';
 
@@ -41,12 +43,13 @@ function voiceTable(plugins) {
   return table;
 }
 
-export function createRunner({ token, version, webRoot, allowOrigins = [], plugins = [], talkingPhoto = null, keepMs }) {
+export function createRunner({ token, version, webRoot, allowOrigins = [], plugins = [], talkingPhoto = null, keepMs, browser = null, stallMs }) {
   const jobs = new Jobs({ keepMs });
   const voicePlugins = plugins.filter((p) => p.stage === 'voice');
   const photoPlugin = plugins.find((p) => p.stage === 'talking-photo' && (!talkingPhoto || p.id === talkingPhoto)) ?? null;
   const voices = voiceTable(voicePlugins);
   let port = 0;
+  const renders = new Renders({ jobs, stallMs, browser: findBrowser(browser), hasPage: () => existsSync(join(webRoot, 'index.html')), address: () => `http://127.0.0.1:${port}` });
 
   const json = (res, status, body) => { const b = Buffer.from(JSON.stringify(body)); res.writeHead(status, { 'content-type': 'application/json', 'content-length': b.length }); res.end(b); };
   async function sendFile(res, { path, mime }) {
@@ -107,13 +110,15 @@ export function createRunner({ token, version, webRoot, allowOrigins = [], plugi
       });
       json(res, 202, { id });
     },
+
+    'POST /v1/renders': async (req, res) => json(res, 202, { id: await renders.create(req, new URLSearchParams(req.url.split('?')[1])) }),
   };
 
   async function jobRoute(req, res, id, wantsResult) {
     const job = jobs.get(id);
     if (req.method === 'DELETE' && !wantsResult) { await jobs.remove(id); res.writeHead(204); return void res.end(); }
     if (req.method !== 'GET') throw bad('This address does not accept that kind of request.', 405, 'method');
-    if (!wantsResult) return json(res, 200, { status: job.status, error: job.error });
+    if (!wantsResult) return json(res, 200, { status: job.status, error: job.error, progress: job.progress });
     if (job.status !== 'done') throw bad(job.error ?? 'The video is not ready yet.', 409, 'not-ready');
     await sendFile(res, job.result);
   }
@@ -137,12 +142,14 @@ export function createRunner({ token, version, webRoot, allowOrigins = [], plugi
       res.setHeader('access-control-allow-origin', origin);
     }
     if (req.method === 'OPTIONS') {
-      const headers = { 'access-control-allow-methods': 'GET, POST, DELETE', 'access-control-allow-headers': 'authorization, content-type', 'access-control-max-age': '600' };
+      const headers = { 'access-control-allow-methods': 'GET, POST, DELETE', 'access-control-allow-headers': 'authorization, content-type, idempotency-key', 'access-control-max-age': '600' };
       // Current browsers ask the user instead. Older Chromium versions looked for this reply.
       if (req.headers['access-control-request-private-network'] === 'true') headers['access-control-allow-private-network'] = 'true';
       if (origin === undefined) throw bad('This address does not accept that kind of request.', 405, 'method');
       res.writeHead(204, headers); return void res.end();
     }
+    const drawing = /^\/v1\/render-work\/([\w-]{43})\/(project|progress|error|video)$/.exec(path);
+    if (drawing) return renders.page(req, res, drawing[1], drawing[2]);
     if (!tokenMatches(token, req.headers.authorization)) throw bad('The access token is missing or wrong. Copy it from the window where the runner started.', 401, 'auth');
     const job = /^\/v1\/jobs\/([0-9a-f-]{36})(\/result)?$/.exec(path);
     if (job) return jobRoute(req, res, job[1], Boolean(job[2]));
@@ -156,12 +163,13 @@ export function createRunner({ token, version, webRoot, allowOrigins = [], plugi
       if (res.headersSent || res.destroyed) return void res.destroy();
       const known = e instanceof RunnerError;
       if (!req.complete) { res.setHeader('connection', 'close'); req.resume(); }
+      if (known && e.retryAfter) res.setHeader('retry-after', String(e.retryAfter));
       json(res, known ? e.status : 500, { error: { code: known ? e.code : 'unknown', message: known ? e.message : 'Something went wrong in the local runner.' } });
     });
   });
 
   return {
-    server, jobs, photoPlugin,
+    server, jobs, photoPlugin, browser: renders.browser,
     async listen(wanted) {
       await jobs.open();
       try {

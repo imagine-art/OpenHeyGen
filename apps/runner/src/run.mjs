@@ -11,7 +11,7 @@ import { identify } from './media.mjs';
 
 const MAX_OUTPUT = 2 * 1024 ** 3;
 /** What tools need to start. Anything else in the environment, such as API keys, is held back. */
-const ENV = ['PATH', 'HOME', 'USER', 'LANG', 'LC_ALL', 'LD_LIBRARY_PATH', 'CUDA_VISIBLE_DEVICES', 'SystemRoot', 'PATHEXT', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'ProgramData'];
+export const ENV = ['PATH', 'HOME', 'USER', 'LANG', 'LC_ALL', 'LD_LIBRARY_PATH', 'CUDA_VISIBLE_DEVICES', 'SystemRoot', 'PATHEXT', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'ProgramData'];
 
 /** One pass, so a value that itself contains "{output}" is left as plain text. */
 function fill(template, values) {
@@ -29,7 +29,7 @@ function fillBody(node, values) {
 }
 
 /** Ends the program and any helpers it started. */
-function kill(child, signal) {
+export function kill(child, signal) {
   if (!child.pid) return;
   if (process.platform === 'win32') { spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }).on('error', () => child.kill()); return; }
   try { process.kill(-child.pid, signal); } catch { /* already gone */ }

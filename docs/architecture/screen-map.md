@@ -43,4 +43,6 @@ The canvas, the small pictures, the preview and the export share `drawFrame` in 
 1. Write a render plan document: frame size, timed layers, text that is already divided into lines, sounds with their volume, and the AI label.
 2. Draw it in the runner, either with the same code in a browser without a window, or with ffmpeg checked against reference pictures from `drawFrame`.
 
+The runner already makes videos from project files by opening the app in a browser without a window and calling `renderProject`. That works without step 1, but only in real time.
+
 Visible text is in the code today. Moving it to one file per language is a plan.

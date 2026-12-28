@@ -7,12 +7,6 @@ export const frame = {
     needs: 'A chat panel that opens from this button, a text model behind the provider contract, and a short list of actions the helper may take in the app.',
     runs: 'runner', start: 'apps/web/src/shell/top-actions.tsx',
   },
-  'code-access': {
-    title: 'Make videos from code',
-    will: 'Other programs will be able to start a video and collect the finished file.',
-    needs: 'Requests on the local runner that take a project file and return a job, plus a page here with the address, a token and examples.',
-    runs: 'runner', start: 'apps/runner/src/server.mjs', instead: { label: 'Open integrations', href: '#/integrations' },
-  },
   'invite-people': {
     title: 'Invite people',
     will: 'You will be able to invite others, so you can work on the same projects.',

@@ -15,14 +15,6 @@ Vee will be a helper you can ask about the app, or tell to do something in it, s
 - Has to run on your own computer
 - Start in [apps/web/src/shell/top-actions.tsx](../apps/web/src/shell/top-actions.tsx), id `ask-assistant`
 
-### Make videos from code
-
-Other programs will be able to start a video and collect the finished file.
-
-- Needs: Requests on the local runner that take a project file and return a job, plus a page here with the address, a token and examples.
-- Has to run on your own computer
-- Start in [apps/runner/src/server.mjs](../apps/runner/src/server.mjs), id `code-access`
-
 ### Invite people
 
 You will be able to invite others, so you can work on the same projects.

@@ -11,6 +11,8 @@ export const HELP = `Usage: npm start -w @openheygen/runner -- [options]
                             https://yourname.github.io. Repeat for more than one.
   --plugins <folder>        Extra plugin folder. Default apps/runner/plugins.local.
   --talking-photo <id>      Which talking-photo plugin to use when you have several.
+  --browser <path>          Browser that draws videos made from code. Default: Chrome, Edge or Chromium,
+                            whichever is installed.
   --new-token               Replace the access token.
   --help                    Show this text.
 
@@ -32,7 +34,7 @@ export function loadConfig(argv, env = process.env, runnerDir = resolve(import.m
     args: argv,
     options: {
       port: { type: 'string' }, 'allow-origin': { type: 'string', multiple: true }, plugins: { type: 'string' },
-      'talking-photo': { type: 'string' }, 'new-token': { type: 'boolean' }, help: { type: 'boolean' },
+      'talking-photo': { type: 'string' }, browser: { type: 'string' }, 'new-token': { type: 'boolean' }, help: { type: 'boolean' },
     },
   });
   const home = env.OPENHEYGEN_HOME || join(homedir(), '.openheygen');
@@ -46,6 +48,7 @@ export function loadConfig(argv, env = process.env, runnerDir = resolve(import.m
     help: values.help ?? false, newToken: values['new-token'] ?? false, home, port,
     allowOrigins: [...new Set(origins.map(normaliseOrigin))],
     talkingPhoto: values['talking-photo'] ?? saved.talkingPhoto ?? null,
+    browser: values.browser ? resolve(values.browser) : saved.browser ?? null,
     pluginRoots: [join(runnerDir, 'plugins'), values.plugins ? resolve(values.plugins) : join(runnerDir, 'plugins.local')],
     webRoot: resolve(runnerDir, '../web/dist'),
   };

@@ -1,0 +1,28 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
+
+const runner = 'http://127.0.0.1:7717/v1';
+const token = (await readFile(homedir() + '/.openheygen/runner-token', 'utf8')).trim();
+const call = async (path, options = {}) => {
+  const reply = await fetch(runner + path, { ...options, headers: { authorization: 'Bearer ' + token, ...options.headers } });
+  if (!reply.ok) throw new Error((await reply.json()).error.message);
+  return reply;
+};
+
+const file = JSON.parse(await readFile('project.json', 'utf8'));
+file.project.title = 'Made from code';
+
+const { id } = await (await call('/renders?consent=permission', {
+  method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(file),
+})).json();
+
+let job;
+do {
+  await new Promise((next) => setTimeout(next, 1000));
+  job = await (await call('/jobs/' + id)).json();
+} while (job.status === 'queued' || job.status === 'running');
+if (job.status === 'failed') throw new Error(job.error);
+
+const video = await call('/jobs/' + id + '/result');
+const type = video.headers.get('content-type') === 'video/webm' ? 'webm' : 'mp4';
+await writeFile('video.' + type, Buffer.from(await video.arrayBuffer()));

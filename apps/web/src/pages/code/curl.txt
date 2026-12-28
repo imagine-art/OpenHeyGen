@@ -1,0 +1,12 @@
+TOKEN=$(cat ~/.openheygen/runner-token)
+
+curl -X POST "http://127.0.0.1:7717/v1/renders?consent=permission" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: my-first-video" \
+  --data-binary @project.json
+
+# Use the id from the reply. Ask again until the status is "done".
+# A browser that cannot make MP4, such as Chromium on Linux, makes WebM.
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:7717/v1/jobs/ID
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:7717/v1/jobs/ID/result -o video.mp4

@@ -8,6 +8,7 @@
 | Voice and talking photo through an online source | Yes, with your key | Yes, with your key |
 | Export | 720p, in real time | The same today. Faster and larger is a plan |
 | Voices and models on your computer | No | Yes, through plugins |
+| Videos from your own program | No | Yes, from a project file with every scene generated. Needs Chrome or Edge |
 | Work goes on after you close the tab | A job at an online source goes on. The next steps wait for you | The same today |
 | Accounts, share links, webhooks, public API | No | Plan, server version only |
 | Enforced safety checks | No | Plan, server version only |

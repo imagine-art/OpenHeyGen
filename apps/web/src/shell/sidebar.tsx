@@ -15,7 +15,7 @@ function Rail({ page, section, onNavigate, top, foot }: RailProps) {
     <nav aria-label="Main"><ul>{sections.map((s, i) => <li key={s.id} className={i && s.group !== sections[i - 1]!.group ? 'sh-apart' : undefined}>
       <a className="sh-tile" data-section={s.id} href={`#/${s.page}`} aria-current={s.id !== section ? undefined : s.page === page ? 'page' : 'true'} onClick={s.id === 'home' ? onNavigate : undefined}><i>{s.id === 'home' ? <BrandMark size={32} /> : <s.icon size={24} strokeWidth={1.75} aria-hidden="true" />}</i>{s.label}</a></li>)}</ul></nav>
     <div className="sh-foot">{foot}
-      <StubButton stub="code-access" className="icon-btn" aria-label="Make videos from code"><CodeXml size={22} aria-hidden="true" /></StubButton>
+      <a className="icon-btn" href="#/code" aria-label="Make videos from code" title="Make videos from code" aria-current={page === 'code' ? 'page' : undefined} onClick={onNavigate}><CodeXml size={22} aria-hidden="true" /></a>
       <StubButton stub="invite-people" className="icon-btn" aria-label="Invite people"><UserRoundPlus size={21} aria-hidden="true" /></StubButton>
       <button type="button" className="sh-me" aria-haspopup="dialog" aria-label="Preferences" title="Preferences" onClick={() => setMenu(true)}><UserRound size={18} aria-hidden="true" /></button></div>
     <dialog className="sh-menu" aria-label="Preferences" {...useDialog(menu, () => setMenu(false))}>{menu ? <Preferences onNavigate={() => { setMenu(false); onNavigate?.(); }} /> : null}</dialog>
