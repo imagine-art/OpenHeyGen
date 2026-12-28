@@ -2,6 +2,7 @@
 import { FRAME_SIZE, type Aspect, type AvatarLayout, type CaptionSettings, type Project, type Scene, type SceneElement, type TextElement } from '@openheygen/contracts';
 import type { FrameImages } from './api.ts';
 import { buildCues, captionStyle, cueAt, sceneWords, type Cue } from './captions.ts';
+import { layerPose } from './layer-motion.ts';
 import { visibleLayers } from './layer-timing.ts';
 import { graphemes, isRtl, needsSpace, tokenize } from './text.ts';
 
@@ -127,8 +128,8 @@ function roundRect(ctx: Ctx, r: Rect, radius: number): void {
   ctx.beginPath(); ctx.roundRect(r.x, r.y, r.width, r.height, clamp(radius, 0, Math.min(r.width, r.height) / 2));
 }
 
-/** timeSec counts from the start of this scene. The frame fills the whole canvas, whatever its size. */
-export function drawFrame(ctx: CanvasRenderingContext2D, project: Project, sceneIndex: number, timeSec: number, images: FrameImages): void {
+/** timeSec counts from the start of this scene. The frame fills the whole canvas, whatever its size. still puts moving layers in their place, for thumbnails. */
+export function drawFrame(ctx: CanvasRenderingContext2D, project: Project, sceneIndex: number, timeSec: number, images: FrameImages, { still = false }: { still?: boolean } = {}): void {
   const frame = FRAME_SIZE[project.aspect];
   const scene = project.scenes[sceneIndex];
   ctx.save();
@@ -145,7 +146,11 @@ export function drawFrame(ctx: CanvasRenderingContext2D, project: Project, scene
       drawCrop(ctx, avatar.source, avatarCrop(scene.layout, avatar.size, box), box);
       ctx.restore();
     }
-    for (const e of visibleLayers(scene, timeSec)) { ctx.save(); drawElement(ctx, e, frame, images); ctx.restore(); }
+    for (const e of visibleLayers(scene, timeSec)) {
+      ctx.save();
+      if (still || !e.motion || applyMotion(ctx, scene, e, timeSec, frame)) drawElement(ctx, e, frame, images);
+      ctx.restore();
+    }
     if (project.captions.enabled) drawCaption(ctx, scene, project.aspect, project.captions, timeSec);
     if (project.aiLabel !== false) drawAiLabel(ctx, frame);
   }
@@ -168,6 +173,16 @@ function drawBackground(ctx: Ctx, { background: bg }: Scene, frame: Size, images
   if (bg.kind === 'color') { ctx.fillStyle = bg.color; ctx.fillRect(0, 0, frame.width, frame.height); return; }
   const image = ready(images, assetKey(bg.assetId));
   if (image) drawCrop(ctx, image.source, coverCrop(image.size, frame), { x: 0, y: 0, ...frame });
+}
+
+/** False when nothing of the layer can be seen yet. */
+function applyMotion(ctx: Ctx, scene: Scene, e: SceneElement, timeSec: number, frame: Size): boolean {
+  const { alpha, dx, dy, scale } = layerPose(scene, e, timeSec);
+  if (alpha <= 0 || scale <= 0) return false;
+  const x = (e.x + e.w / 2) * frame.width; const y = (e.y + e.h / 2) * frame.height;
+  ctx.globalAlpha = alpha;
+  ctx.translate(x + dx * frame.width, y + dy * frame.height); ctx.scale(scale, scale); ctx.translate(-x, -y);
+  return true;
 }
 
 function drawElement(ctx: Ctx, e: SceneElement, frame: Size, images: FrameImages): void {

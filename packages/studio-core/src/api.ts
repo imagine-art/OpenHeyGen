@@ -52,7 +52,7 @@ export interface StudioCore {
   estimateScene(scene: Scene, voice: BoundProvider | null, talkingPhoto: BoundProvider, resolution: '480p' | '720p', recordingSec?: number): Estimate;
   generateScene(options: GenerateOptions): Promise<SceneTake>;
   /** Paint one still frame. Used by the canvas, thumbnails, preview and export, so they always match. */
-  drawFrame(ctx: CanvasRenderingContext2D, project: Project, sceneIndex: number, timeSec: number, images: FrameImages): void;
+  drawFrame(ctx: CanvasRenderingContext2D, project: Project, sceneIndex: number, timeSec: number, images: FrameImages, options?: { still?: boolean }): void;
   /** Names of the pictures drawFrame asks for. */
   assetKey(assetId: string): string;
   avatarKey(sceneIndex: number): string;

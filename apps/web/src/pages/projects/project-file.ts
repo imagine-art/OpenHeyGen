@@ -1,6 +1,6 @@
 /** One JSON file that holds a project, its media and its avatars. Everything read from a file is checked before use. */
 import {
-  PROJECT_SCHEMA_VERSION, readNotes, type Asset, type AssetKind, type Avatar, type Background, type LayerCue, type Project, type Scene, type SceneElement, type SceneTake, type VoiceChoice,
+  PROJECT_SCHEMA_VERSION, readNotes, type Asset, type AssetKind, type Avatar, type Background, type LayerCue, type Project, type Scene, type SceneElement, type SceneTake, type VoiceChoice, MOTION_SECONDS, type LayerMotion, type LayerMove,
 } from '@openheygen/contracts';
 import { sceneInputHash, scriptTrack, seenBySource, type StudioStore } from '@openheygen/studio-core';
 import { projectAssetIds, takeInputs } from '../common/projects.ts';
@@ -78,12 +78,22 @@ function readCue(v: unknown, at: string): LayerCue {
   if (typeof start === 'number' && typeof end === 'number' && start > end) throw damaged(at);
   return { start, end };
 }
+function readMove(v: unknown, at: string): LayerMove {
+  const m = obj(v, at); const seconds = num(m.seconds, at, MOTION_SECONDS.min, MOTION_SECONDS.max);
+  const effect = oneOf(m.effect, at, ['fade', 'slide', 'grow'] as const);
+  return effect === 'slide' ? { effect, side: oneOf(m.side, at, ['left', 'right', 'top', 'bottom'] as const), seconds } : { effect, seconds };
+}
+function readMotion(v: unknown, at: string): LayerMotion {
+  const m = obj(v, at);
+  return { ...(m.in === undefined ? {} : { in: readMove(m.in, at) }), ...(m.out === undefined ? {} : { out: readMove(m.out, at) }) };
+}
 function readElement(v: unknown, at: string): SceneElement {
   const e = obj(v, at);
   const base = {
     id: id(e.id, at), name: str(e.name, at), x: num(e.x, at, -10, 10), y: num(e.y, at, -10, 10), w: num(e.w, at, 0, 20), h: num(e.h, at, 0, 20),
     from: num(e.from, at, 0, 1), to: num(e.to, at, 0, 1), ...(e.hidden === undefined ? {} : { hidden: bool(e.hidden, at) }),
     ...(e.cue === undefined ? {} : { cue: readCue(e.cue, `${at} cue`) }),
+    ...(e.motion === undefined ? {} : { motion: readMotion(e.motion, `${at} motion`) }),
   };
   switch (oneOf(e.type, at, ['text', 'shape', 'image'] as const)) {
     case 'text': return {

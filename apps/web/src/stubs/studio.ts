@@ -31,10 +31,10 @@ export const studio = {
     will: 'You describe a change, and a new version of the picture takes its place.',
     needs: 'An edit method on the image stage in the contracts package and an image model that takes a picture and words. Show the cost before it runs.',
   },
-  'studio-motion': {
-    title: 'Animate a layer', runs: 'page', start: 'apps/web/src/editor/toolbar.tsx',
-    will: 'Makes the selected layer fade, slide or grow when it appears and disappears.',
-    needs: 'Motion settings on layers in the contracts package, drawn by drawFrame in studio-core so that preview and export look the same.',
+  'studio-avatar-motion': {
+    title: 'Animate the avatar', runs: 'page', start: 'apps/web/src/editor/toolbar.tsx',
+    will: 'Makes the avatar fade, slide or grow at the start and end of a scene, as other layers can.',
+    needs: 'Motion settings on the avatar layout in the contracts package, and drawFrame using layerPose for the avatar as it does for layers.',
   },
   'studio-preview-speed': {
     title: 'Preview speed', runs: 'page', start: 'packages/studio-core/src/render.ts',

@@ -19,7 +19,7 @@ export function SceneThumb({ project, scene = 0, placeholder, cropped }: { proje
       const ctx = ref.current?.getContext('2d');
       if (!live || !ctx) return;
       if (example && !images.has(avatarKey(0))) images.set(avatarKey(0), example);
-      drawFrame(ctx, single, 0, time, images);
+      drawFrame(ctx, single, 0, time, images, { still: true });
     }).catch(() => undefined);
     return () => { live = false; };
   }, [project, scene, placeholder, cropped, store]);

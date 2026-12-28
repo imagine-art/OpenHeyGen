@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import type { LayerMotion } from '@openheygen/contracts';
 import { openStore, type StudioStore } from '@openheygen/studio-core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { readable, styles } from '../brand/styles.ts';
@@ -35,6 +36,23 @@ describe('folders', () => {
     const after = removeFolder(folders, 'b'); expect(after.parentId).toBe('a'); expect(childrenOf(after.folders, 'a').map((f) => f.name)).toEqual(['c', 'Spring']);
   });
   it('shows a project whose folder is gone at the top', () => { expect(folderOf(tree(['a', null]), { ...draftProject({}), folderId: 'gone' })).toBeNull(); expect(folderOf(tree(['a', null]), { ...draftProject({}), folderId: 'a' })).toBe('a'); });
+});
+
+describe('moving layers in a project file', () => {
+  const moving = (motion: unknown) => {
+    const p = draftProject({ title: 'Moves' });
+    p.scenes[0]!.elements = [{ id: 'e', name: 'Box', type: 'shape', shape: 'rect', color: '#000', x: 0, y: 0, w: 1, h: 1, from: 0, to: 1, motion: motion as LayerMotion }]; return p;
+  };
+  const roundTrip = async (motion: unknown) => (await importProject(store, await (await exportProject(store, moving(motion))).text())).project.scenes[0]!.elements[0]!.motion;
+  it('come back the same, without anything unknown', async () => {
+    const motion: LayerMotion = { in: { effect: 'slide', side: 'top', seconds: 0.4 }, out: { effect: 'grow', seconds: 1 } };
+    expect(await roundTrip(motion)).toEqual(motion); expect(await roundTrip(undefined)).toBeUndefined();
+    expect(await roundTrip({ in: { effect: 'fade', seconds: 1, side: 'left', extra: 1 }, evil: true })).toEqual({ in: { effect: 'fade', seconds: 1 } });
+  });
+  it('are refused when they make no sense', async () => {
+    for (const bad of [null, 'fade', { in: null }, { in: { effect: 'spin', seconds: 1 } }, { in: { effect: 'slide', seconds: 1 } }, { out: { effect: 'fade', seconds: 0 } }, { out: { effect: 'fade', seconds: 99 } }]) await expect(roundTrip(bad)).rejects.toThrow();
+    expect(await store.projects.list()).toEqual([]);
+  });
 });
 
 describe('trash', () => {

@@ -16,6 +16,12 @@ export type WordAnchor = number | null | 'missing';
 /** Both endpoints include the chosen word, even for a single-word cue. */
 export interface LayerCue { start: WordAnchor; end: WordAnchor }
 
+/** One move into or out of place. side is the edge of the frame a slide comes from or leaves to. */
+export type LayerMove = { effect: 'fade' | 'grow'; seconds: number } | { effect: 'slide'; side: 'left' | 'right' | 'top' | 'bottom'; seconds: number };
+/** Played inside the time the layer is shown. Without one, the layer appears or disappears at once. */
+export interface LayerMotion { in?: LayerMove; out?: LayerMove }
+export const MOTION_SECONDS = { min: 0.1, start: 0.5, max: 3 } as const;
+
 interface ElementBase {
   id: string; name: string;
   /** Position and size as fractions of the frame, 0 to 1. x and y are the top-left corner. */
@@ -23,6 +29,7 @@ interface ElementBase {
   /** Manual timing, also the fallback for an unresolved cue or an older reader. */
   from: number; to: number;
   cue?: LayerCue;
+  motion?: LayerMotion;
   hidden?: boolean;
 }
 export interface TextElement extends ElementBase { type: 'text'; text: string; color: string; size: number; weight: 400 | 600 | 800; align: 'left' | 'center' | 'right'; background?: string }

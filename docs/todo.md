@@ -89,13 +89,13 @@ You describe a change, and a new version of the picture takes its place.
 - Has to run on your own computer
 - Start in [apps/web/src/editor/toolbar.tsx](../apps/web/src/editor/toolbar.tsx), id `studio-ai-edit`
 
-### Animate a layer
+### Animate the avatar
 
-Makes the selected layer fade, slide or grow when it appears and disappears.
+Makes the avatar fade, slide or grow at the start and end of a scene, as other layers can.
 
-- Needs: Motion settings on layers in the contracts package, drawn by drawFrame in studio-core so that preview and export look the same.
+- Needs: Motion settings on the avatar layout in the contracts package, and drawFrame using layerPose for the avatar as it does for layers.
 - Can run in the browser
-- Start in [apps/web/src/editor/toolbar.tsx](../apps/web/src/editor/toolbar.tsx), id `studio-motion`
+- Start in [apps/web/src/editor/toolbar.tsx](../apps/web/src/editor/toolbar.tsx), id `studio-avatar-motion`
 
 ### Preview speed
 

@@ -1,6 +1,6 @@
 /** The canvas. Pixels come from drawFrame. Selection is a transparent layer on top. */
 import { FRAME_SIZE, type SceneElement, type TextElement } from '@openheygen/contracts';
-import { avatarBox, drawFrame, FRAME_FONT_FAMILY, layerTiming, visibleLayers } from '@openheygen/studio-core';
+import { avatarBox, drawFrame, FRAME_FONT_FAMILY, layerRest, visibleLayers } from '@openheygen/studio-core';
 import { MenuItem, Popover } from '@openheygen/ui-theme';
 import { Maximize2, Minus, Plus } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
@@ -59,15 +59,14 @@ export function Stage() {
   }, [drawn, live, sceneIndex, time, images, player, editing, project.aspect]);
 
   const length = (timeline.sceneStarts[sceneIndex + 1] ?? timeline.duration) - (timeline.sceneStarts[sceneIndex] ?? 0);
-  const at = length > 0 ? Math.max(0, time) / length : 0;
   const preview = live.scenes[sceneIndex]!;
-  const selectionTiming = ed.element && layerTiming(preview, ed.element);
-  // Selecting a layer that is not on screen yet moves the playhead to where it appears.
+  const rest = ed.element && layerRest(preview, ed.element);
+  // Selecting a layer that is not on screen, or is still moving, goes to where it is in its place.
   useEffect(() => {
-    if (!selectionTiming || ed.element?.hidden || playing) return;
-    const { from, to } = selectionTiming;
-    if (at < from || (at >= to && to < 1)) player.seek(from * length + 0.001);
-  }, [ed.element?.id, selectionTiming?.from, selectionTiming?.to]);
+    if (!rest || ed.element?.hidden || playing) return;
+    const now = Math.max(0, time);
+    if (now < rest.from || (now >= rest.to && rest.to < length)) player.seek(rest.from + 0.001);
+  }, [ed.element?.id, rest?.from, rest?.to]);
 
   const items = useMemo<Item[]>(() => {
     const a = avatarBox(scene.layout, frame);

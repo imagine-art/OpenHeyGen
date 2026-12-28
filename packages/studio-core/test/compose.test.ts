@@ -1,4 +1,4 @@
-import type { Project, SceneElement } from '@openheygen/contracts';
+import type { LayerMotion, Project, SceneElement } from '@openheygen/contracts';
 import { describe, expect, test } from 'vitest';
 import { splitAudio, encodeWav, padAudio, type DecodedAudio } from '../src/audio.ts';
 import { assetKey, avatarBox, avatarCrop, avatarKey, captionLines, containRect, coverCrop, drawFrame, fitText, LINE_HEIGHT, wrapText } from '../src/compose.ts';
@@ -72,6 +72,22 @@ test('drawFrame paints background, avatar, elements, captions, then the AI label
   const off = recorder(); drawFrame(off.ctx, { ...project, aiLabel: false }, 0, 0.1, new Map()); expect(off.log).not.toContain('text:AI-generated');
   expect(log.filter((l) => l === 'save').length).toBe(log.filter((l) => l === 'restore').length);
   expect(() => drawFrame(ctx, project, 9, 0, new Map())).not.toThrow();
+});
+
+test('a moving layer is painted out of place, and still puts it back for thumbnails', () => {
+  const el = { x: 0.25, y: 0.25, w: 0.5, h: 0.5, from: 0, to: 1, id: 'm', name: 'm', type: 'image' as const, assetId: 'logo' };
+  const images = new Map([[assetKey('logo'), { name: 'logo', width: 100, height: 100 }]]) as unknown as Map<string, CanvasImageSource>;
+  const paint = (motion: LayerMotion | undefined, time: number, still = false) => {
+    const { ctx, log } = recorder(); const alphas: number[] = []; const moves: number[][] = [];
+    const draw = ctx.drawImage; Object.assign(ctx, { translate: (...a: number[]) => { moves.push(a); }, drawImage: (...a: unknown[]) => { alphas.push(ctx.globalAlpha); (draw as (...x: unknown[]) => void)(...a); } });
+    drawFrame(ctx, { ...createProject(), scenes: [{ ...createScene(), elements: [{ ...el, ...(motion ? { motion } : {}) }] }] }, 0, time, images, { still });
+    expect(log.filter((l) => l === 'save').length).toBe(log.filter((l) => l === 'restore').length);
+    return { alphas, moves };
+  };
+  const fade: LayerMotion = { in: { effect: 'fade', seconds: 1 } };
+  expect(paint(fade, 0).alphas).toEqual([]); expect(paint(fade, 0.5).alphas[0]).toBeCloseTo(0.875); expect(paint(fade, 1.2).alphas).toEqual([1]);
+  expect(paint(fade, 0, true)).toEqual({ alphas: [1], moves: [] }); expect(paint(undefined, 0)).toEqual({ alphas: [1], moves: [] });
+  const [to] = paint({ in: { effect: 'slide', side: 'left', seconds: 1 } }, 0).moves; expect(to![0]).toBeCloseTo((0.5 - 0.75) * 1280); expect(to![1]).toBeCloseTo(360);
 });
 
 test('timeline adds up and finds clips', () => {

@@ -6,7 +6,7 @@ Features that people expect from a commercial avatar studio, and where OpenHeyGe
 |---|---|---|
 | Talking video from a photo and a script | works | Needs a voice and an animation source. Not tried with a real account |
 | Video from a photo and a recording, with no AI | works | Free. The photo stays still |
-| Scenes, canvas, text, shapes, pictures, layers | works | |
+| Scenes, canvas, text, shapes, pictures, layers | works | Layers can fade, slide or grow as they appear and disappear. The avatar cannot yet |
 | Undo, autosave, two-tab protection | works | |
 | Captions in the video and as an SRT file | works | Timing is exact with ElevenLabs and estimated otherwise |
 | Background music | works | |
