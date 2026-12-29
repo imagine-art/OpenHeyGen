@@ -13,8 +13,8 @@ describe('safe zones', () => {
   test('leaves out hidden layers and full-frame pictures', () => {
     expect(coveredBy(zone, [{ name: 'Hidden', x: 0, y: 0, w: 0.2, h: 0.2, hidden: true }, { name: 'Backdrop', x: 0, y: 0, w: 1, h: 1 }])).toEqual([]);
   });
-  test('knows when the caption sits too low', () => {
-    expect(captionCovered(zone, 0.88)).toBe(true);
-    expect(captionCovered(zone, 0.7)).toBe(false);
+  test('catches a caption whose lower half is covered, though its middle is not', () => {
+    expect(captionCovered(zone, { top: 0.73, bottom: 0.83 })).toBe(true);
+    expect(captionCovered(zone, { top: 0.62, bottom: 0.74 })).toBe(false);
   });
 });

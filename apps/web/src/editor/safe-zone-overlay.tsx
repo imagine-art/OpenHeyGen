@@ -1,3 +1,4 @@
+import { captionSpan } from '@openheygen/studio-core';
 import { Smartphone } from 'lucide-react';
 import { useEditor } from './context.tsx';
 import { MenuItem, Popover } from './menu.tsx';
@@ -11,9 +12,11 @@ export function SafeZonePicker({ zone, onPick }: { zone: SafeZone | null; onPick
 /** Drawn over the canvas, never on it, so it cannot end up in the video. */
 export function SafeZoneOverlay({ zone }: { zone: SafeZone }) {
   const { scene, project } = useEditor();
+  const paint = document.createElement('canvas').getContext('2d');
+  const captions = paint && captionSpan(paint, project, scene);
   const covered = [
     ...coveredBy(zone, scene.elements),
-    ...(project.captions.enabled && scene.script.trim() && captionCovered(zone, project.captions.y) ? ['Captions'] : []),
+    ...(captions && captionCovered(zone, captions) ? ['Captions'] : []),
   ];
   const shade = (top: number, right: number, bottom: number, left: number) =>
     <i style={{ position: 'absolute', top: `${top * 100}%`, right: `${right * 100}%`, bottom: `${bottom * 100}%`, left: `${left * 100}%`, background: 'rgba(214, 48, 49, 0.28)' }} />;

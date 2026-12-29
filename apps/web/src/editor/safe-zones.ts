@@ -17,5 +17,4 @@ export function coveredBy(zone: SafeZone, areas: readonly Area[]): string[] {
   return areas.filter((a) => !a.hidden && !(a.w >= 0.95 && a.h >= 0.95)
     && (a.x < zone.left - slack || a.y < zone.top - slack || a.x + a.w > 1 - zone.right + slack || a.y + a.h > 1 - zone.bottom + slack)).map((a) => a.name);
 }
-/** `y` is the middle of the caption. */
-export const captionCovered = (zone: SafeZone, y: number): boolean => y < zone.top || y > 1 - zone.bottom;
+export const captionCovered = (zone: SafeZone, span: { top: number; bottom: number }): boolean => span.top < zone.top || span.bottom > 1 - zone.bottom;

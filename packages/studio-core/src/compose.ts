@@ -307,12 +307,10 @@ export function stillFrameKey(project: Project, sceneIndex: number, time: number
   return JSON.stringify([sceneIndex, layers.map((layer) => layer.id), caption?.cue?.start, highlight, animated ? time : null]);
 }
 
-/** captions.y is the middle of the caption as a fraction of the height. The caption always stays inside the frame. */
-function drawCaption(ctx: Ctx, scene: Scene, aspect: Aspect, settings: CaptionSettings, time: number,family:string): void {
+/** Where the lines of one caption go. Drawing and the safe zone check share it, so they cannot disagree. */
+function captionLayout(ctx: Ctx, scene: Scene, aspect: Aspect, settings: CaptionSettings, cue: Cue, family: string) {
   const margin = clamp(settings.margin ?? .05, .05, .2);
   const scale = clamp(settings.scale ?? 1, .6, 1.8);
-  const { cue, spoken } = captionAt(scene, aspect, settings, time);
-  if (!cue) return;
   const frame = FRAME_SIZE[aspect]; const style = captionStyle(settings.styleId);
   const words = cue.words.map((w) => (style.uppercase ? capitals(w.text, scene.script) : w.text));
   let size = Math.min(frame.width, frame.height) * 0.06 * scale;
@@ -324,6 +322,23 @@ function drawCaption(ctx: Ctx, scene: Scene, aspect: Aspect, settings: CaptionSe
   const height = lines.length * lineHeight; const width = Math.min(maxWidth, Math.max(...lines.map((l) => l.width)));
   const inset = frame.height * margin + pad;
   const top = clamp(settings.y * frame.height - height / 2, inset, frame.height - height - inset);
+  return { frame, style, words, size, maxWidth, lines, lineHeight, pad, height, width, top };
+}
+
+/** The top and bottom edge, as fractions of the frame, that the captions of a scene reach. Null without captions. */
+export function captionSpan(ctx: Ctx, project: Project, scene: Scene): { top: number; bottom: number } | null {
+  if (!project.captions.enabled) return null;
+  const family = brandFont(project.brandSnapshot?.id ?? project.brandKitId, 'Label', FRAME_FONT_FAMILY);
+  const boxes = cuesFor(scene, captionCapacity(project.aspect, project.captions)).map((cue) => captionLayout(ctx, scene, project.aspect, project.captions, cue, family));
+  if (!boxes.length) return null;
+  return { top: Math.min(...boxes.map((b) => (b.top - b.pad * 0.6) / b.frame.height)), bottom: Math.max(...boxes.map((b) => (b.top + b.height + b.pad * 0.6) / b.frame.height)) };
+}
+
+/** captions.y is the middle of the caption as a fraction of the height. The caption always stays inside the frame. */
+function drawCaption(ctx: Ctx, scene: Scene, aspect: Aspect, settings: CaptionSettings, time: number,family:string): void {
+  const { cue, spoken } = captionAt(scene, aspect, settings, time);
+  if (!cue) return;
+  const { frame, style, words, size, maxWidth, lines, lineHeight, pad, height, width, top } = captionLayout(ctx, scene, aspect, settings, cue, family);
   ctx.save();
   ctx.font = font(style.weight, size,family); ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
   if (style.background) {
