@@ -21,6 +21,8 @@ Choose **Edit in Studio** on the Talking Avatar page to save the presenter and r
 3. Preview the scene and adjust titles or captions. If you change the narration, generate the updated scene before exporting.
 4. Open **Generate**, choose an available format and select **Export video**. Studio includes an **AI-generated** label by default. Keep the tab visible while Studio exports the video. WebM can be encoded frame by frame where the browser supports it; other formats record in real time. Select **Download** when it finishes.
 
+**Generate** may show a **Pacing check** with scenes where speech is very fast or slow, or captions change too quickly to read. It needs real word timing, so it says nothing about estimated timing or languages written without spaces between words. It is advice and never stops an export.
+
 ## Save an editable copy
 
 Studio saves changes in this browser. Before switching computers, moving from the website to the desktop launcher or clearing site data, download a backup.
