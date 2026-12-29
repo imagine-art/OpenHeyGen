@@ -8,6 +8,7 @@ export { setPronouncer, spokenText, voiceInputs, isTakeCurrent, sceneInputHash, 
 export { chunkScript, estimateSpeechSeconds } from './speech.ts';
 export { joinWords, tokenize } from './text.ts';
 export { decodeAudio, encodeWav, padAudio, splitAudio, type DecodeAudio, type DecodedAudio } from './audio.ts';
+export { flashDetector, luminance, redness, type FlashRange } from './flash.ts';
 export { CancelledError, isCancelled, SceneProblemError } from './errors.ts';
 export { estimateScene, generateScene, generationProblems, isGeneratedAsset, usesMotion, type GenerateExtras } from './generate.ts';
 export { buildSrt, subtitleText, CAPTION_STYLES, estimateWords, sceneDuration, sceneWords, recordingCues, validCaptionTiming, sceneCues, cueText, timedCues } from './captions.ts';

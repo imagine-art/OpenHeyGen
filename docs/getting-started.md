@@ -29,6 +29,8 @@ Studio saves changes in this browser. Before switching computers, moving from th
 - Keep the JSON file private. It can contain scripts, notes, photos and recordings. Store the finished MP4 or WebM separately.
 - At the destination, choose **Projects → Import** and open the JSON file. You get an independent copy. Confirm permission for imported photos and voice recordings again.
 
+Before sharing, you can select **Check for flashing** under **Generate**. It reads through the video and lists the times with rapid flashing, which can cause seizures in some viewers. This is a quick screening, not a certified test.
+
 ## Try a different starting point
 
 - **Start with words.** In [Text to Video](https://imagine-art.github.io/OpenHeyGen/#/tool/text-to-video), paste a script with a blank line between scenes. Pick a caption style and open the scenes in [AI Studio](tools/ai-studio.md).
