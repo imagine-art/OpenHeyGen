@@ -4,6 +4,7 @@ See the [creator workflow guide](creator-workflows.md) for illustrated presenter
 
 ## Working in Studio
 
+- **Safe zones** appear beside the zoom controls for 9:16 videos. Pick a phone app to shade the parts its buttons and text usually cover, and to see which layers or captions fall there. The zones are approximations, and the shading is never exported.
 - **Layer timing** lets you set percentages manually or attach the start and end of a layer to specific script words. Timestamps from a compatible take are used when available. Estimates and deleted words are flagged. Review the [word timing example](creator-workflows.md#time-a-layer-to-a-spoken-word).
 - **Screen Recorder** records the chosen display, window or tab in a compatible secure browser. It can also import a playable video. The canvas uses a poster while editing. Playback and export use a muted video layer over the scene narration. Adjust its position, size, start and end like a picture. Scene duration comes from the narration, so longer clips are trimmed and short ones hold their final frame. Export requires generated scenes.
 - **Motion Designer** supports fade, rise, slide, grow, pop, float and zoom. Include “out” for exits and a duration such as “0.4s”. **Voice controls** maps calm, excited, quiet and related keywords to speed and volume within the selected adapter’s limits. Both tools use local keyword rules. Voice delivery still depends on the selected model.
