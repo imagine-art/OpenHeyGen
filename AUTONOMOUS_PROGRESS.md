@@ -22,3 +22,7 @@ level-matching setting.
 ## Blockers and gaps
 - Upstream issues could not be read from the work environment, so originality was checked against code, branches and PR refs only. Search issues before opening each PR.
 - Project browser tests: a merged copy of the four branches ran in Chromium (248 passed, 5 skipped, 7 failed). The same 7 fail on unchanged main. Branches were not run one at a time. Firefox and WebKit suite not run. This run predates the backup fix.
+
+## Update (2026-12-30, later)
+- Investigated C-006 and C-007; both rejected (see registry). No new product bug found in them.
+- Next: C-008, then a fresh correctness review.
