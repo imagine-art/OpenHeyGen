@@ -1,3 +1,4 @@
+import { joinWords } from '@openheygen/studio-core';
 import { captions, type Cue } from './segments.ts';
 import { keepRanges, RATE } from '../../pages/cleanup/speech.ts';
 import { toCues, type SpeechPart } from '../../pages/common/transcribe.ts';
@@ -46,7 +47,7 @@ export function phrases(words: Word[], removed: Set<number>) {
         /[.!?。？！]$/u.test(last.text) || last.text.length+word.text.length>56) rows.push({...word});
     else {
       last.end = Math.max(last.end,word.end);
-      last.text += (/^[,;.!?]/.test(word.text) ? '' : ' ') + word.text;
+      last.text = /^[,;.!?]/.test(word.text) ? last.text + word.text : joinWords([last.text,word.text]);
     }
   }
   return rows;
