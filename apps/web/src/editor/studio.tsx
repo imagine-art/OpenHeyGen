@@ -199,14 +199,20 @@ function Workspace({ state, position }: { state: EditorState; position: Position
 
 function Tools({ head }: { head: ReactNode }) {
   const { tool, page, openTool } = useEditor(); const active = tools.find((t) => t.id === tool); const panel = useRef<HTMLElement>(null);
-  // The button that changed the page is gone by now, so keep the keyboard inside the panel.
-  useEffect(() => { if (tool && document.activeElement === document.body) panel.current?.focus({ preventScroll: true }); }, [page]);
+  // The button that changed the page may be gone or hidden by now, so keep the keyboard inside the panel.
+  useEffect(() => { const at = document.activeElement; if (tool && (at === document.body || at?.closest('[hidden]'))) panel.current?.focus({ preventScroll: true }); }, [page]);
   const close = () => { openTool(null); document.getElementById(`ed-tool-${tool}`)?.focus(); };
+  // Once opened, AI Tools stays on the page, hidden, so that work it has sent is not stopped.
+  const [keepAi, setKeepAi] = useState(false); if (tool === 'ai' && !keepAi) setKeepAi(true);
+  const ai = tools.find((t) => t.id === 'ai')!;
   return <aside className="ed-tools" aria-label="Tools">
-    {active ? <section ref={panel} tabIndex={-1} className="ed-panel" aria-label={active.label}>
-      <div className="ed-panel-head">{page ? <button type="button" className="ed-mini" aria-label={`Back to ${active.label}`} title="Back" onClick={() => openTool(tool)}><ArrowLeft size={15} /></button> : null}
-        <h2>{head ?? active.label}</h2><button type="button" className="ed-mini" aria-label={`Close ${active.label}`} title="Close" onClick={close}><X size={20} strokeWidth={1.5} /></button></div>
-      <div className="ed-panel-body"><Suspense fallback={<Loading />}><active.Panel key={active.id} /></Suspense></div>
+    {active || keepAi ? <section ref={panel} tabIndex={-1} className="ed-panel" aria-label={active?.label} style={active ? undefined : { display: 'none' }}>
+      {active ? <div className="ed-panel-head">{page ? <button type="button" className="ed-mini" aria-label={`Back to ${active.label}`} title="Back" onClick={() => openTool(tool)}><ArrowLeft size={15} /></button> : null}
+        <h2>{head ?? active.label}</h2><button type="button" className="ed-mini" aria-label={`Close ${active.label}`} title="Close" onClick={close}><X size={20} strokeWidth={1.5} /></button></div> : null}
+      <div className="ed-panel-body">
+        {active && active.id !== 'ai' ? <Suspense fallback={<Loading />}><active.Panel key={active.id} /></Suspense> : null}
+        {keepAi ? <div hidden={tool !== 'ai'}><Suspense fallback={<Loading />}><ai.Panel /></Suspense></div> : null}
+      </div>
     </section> : null}
     <div className="ed-rail" role="toolbar" aria-label="Tools">{tools.map(({ id, label, icon: Icon, ...t }) =>
       <button key={id} id={`ed-tool-${id}`} type="button" className={`ed-rail-btn ${'pinned' in t ? 'pinned' : ''}`} aria-pressed={id === tool} onClick={() => openTool(id === tool ? null : id)}><i><Icon size={'pinned' in t ? 14 : 16} fill={'full' in t ? 'currentColor' : 'none'} aria-hidden="true" /></i><span>{label}</span></button>)}</div>

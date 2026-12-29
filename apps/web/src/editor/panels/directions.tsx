@@ -38,7 +38,7 @@ function Direction({
   );
 }
 export function VoiceDirector() {
-  const { state, scene, voiceFor, openTool } = useEditor();
+  const { state, scene, voiceFor, openTool, tool } = useEditor();
   const [words, setWords] = useState('');
   const { toast } = useApp();
   const voice = scene.voice,
@@ -56,7 +56,9 @@ export function VoiceDirector() {
   return (
     <div className="ed-stack">
       <h3>
-        {voice.name} <VoiceSample scene={scene} voice={voice} source={source} />
+        {voice.name}{' '}
+        {/* AI Tools stays mounted when left. Removing the sample stops its request and its sound. */}
+        {tool === 'ai' ? <VoiceSample scene={scene} voice={voice} source={source} /> : null}
       </h3>
       <p className="small muted">
         {fixed ? 'Use a keyword to set volume. This model speaks at one speed.' : 'Use a keyword to set speed and volume, or adjust the controls below.'}
