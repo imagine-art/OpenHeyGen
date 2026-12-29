@@ -1,3 +1,4 @@
+import { joinLevels, matchedVolumes, speechLevel } from './levels.ts';
 import { checkReferences, references } from './permissions.ts';
 import type { ExportFormat } from './api.ts';
 import { layerTiming, isVisible } from './layer-timing.ts';
@@ -60,6 +61,7 @@ class Player {
   readonly timeline: Timeline;
   playing = false;
   private position = 0;
+  private volumes: number[] | null = null;
   private startedAt = 0; private startedFrom = 0;
   private destroyed = false;
   /** Goes up on every play, pause and seek, so slow work from an older one is ignored. */
@@ -254,17 +256,29 @@ class Player {
     return audio.startRendering();
   }
 
+  /** Measured once: the recordings of a loaded player do not change. */
+  private speechVolumes(): number[] {
+    if (this.volumes) return this.volumes;
+    const chosen = this.project.scenes.map((s) => Math.max(0, Math.min(2, s.voice?.volume ?? 1)));
+    if (!this.project.matchLevels) return this.volumes = chosen;
+    const measure = (buffer: AudioBuffer) => speechLevel(Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i)), buffer.sampleRate);
+    return this.volumes = matchedVolumes(chosen.map((volume, index) => ({ volume, speech: joinLevels(this.timeline.clips
+      .filter((c) => c.sceneIndex === index)
+      .flatMap((c) => { const buffer = c.segment && this.speech.get(c.segment.audioAssetId); return buffer ? [measure(buffer)] : []; })) })));
+  }
+
   private schedule(audio: BaseAudioContext, output: AudioNode, from: number, at: number): void {
     const { clips, duration } = this.timeline;
     const gain = (value: number) => { const g = audio.createGain(); g.gain.value = value; g.connect(output); this.nodes.push(g); return g; };
     const source = (buffer: AudioBuffer, to: AudioNode) => { const s = audio.createBufferSource(); s.buffer = buffer; s.playbackRate.value = this.rate; s.connect(to); this.sources.push(s); this.nodes.push(s); return s; };
     const sceneGains = new Map<number, GainNode>();
+    const volumes = this.speechVolumes();
     for (const clip of clips) {
       const buffer = clip.segment && this.speech.get(clip.segment.audioAssetId);
       const skip = Math.max(0, from - clip.start);
       if (!buffer || skip >= clip.duration) continue;
       let to = sceneGains.get(clip.sceneIndex);
-      if (!to) sceneGains.set(clip.sceneIndex, to = gain(Math.max(0, Math.min(2, this.project.scenes[clip.sceneIndex]!.voice?.volume ?? 1))));
+      if (!to) sceneGains.set(clip.sceneIndex, to = gain(volumes[clip.sceneIndex]!));
       source(buffer, to).start(at + Math.max(0, clip.start - from) / this.rate, skip, clip.duration - skip);
     }
     this.project.scenes.forEach((scene, index) => {
