@@ -12,6 +12,10 @@ Build a video scene by scene. Choose **Start blank** or edit the sample script a
 4. Add a title in [Elements](elements.md) or an image in [Media](media.md). Use [Layers](layers.md) to time the title and [Captions](captions.md) to style subtitles. Use **Undo** or **Redo** to compare changes.
 5. Wait for **Saved** before closing. You can reopen the project in this browser. For a portable copy, choose **Project menu → Share project file → Download project file**.
 
+## Find scenes in a long project
+
+Choose **Find a scene** next to the preview controls. Search scene numbers, narration, notes or issue messages, or select **Scenes with issues only**. Choose a result to jump to that scene without editing the script.
+
 ## Generate and export
 
 1. Choose **Generate**, fix missing inputs and review the selected sources, data sent, resolution and estimated costs. [Connect a source](../local-models.md) if one is missing.
