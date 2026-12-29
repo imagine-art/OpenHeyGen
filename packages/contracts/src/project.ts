@@ -136,6 +136,8 @@ export interface Project {
   course?: { version:'1.2' | '2004'; threshold:number; hosted:boolean; address:string };
   motionPresets?: { name: string; effects: LayerEffects }[];
   template?: boolean;
+  /** Play the speech of every scene at a similar loudness. Off unless this is true. */
+  matchLevels?: boolean;
   schemaVersion: typeof PROJECT_SCHEMA_VERSION;
   id: string; title: string; aspect: Aspect; scenes: Scene[]; captions: CaptionSettings; music: MusicTrack | null;
   /** The visible "AI-generated" label. On unless this is false. */

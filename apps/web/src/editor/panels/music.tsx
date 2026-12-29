@@ -60,6 +60,10 @@ export default function MusicPanel() {
         <Trash2 size={15} />Remove music
       </Button>
     </div>}
+    <label className="ed-switch"><span>Match voice levels</span>
+      <input type="checkbox" checked={project.matchLevels ?? false} onChange={e=>state.update(p=>({ ...p, matchLevels:e.target.checked }))} />
+    </label>
+    <p className="small muted">Evens out loud and quiet voices between scenes, in the preview and the exported video.</p>
     <SearchBox label="Search sounds" value={query} onChange={search} />
     <select className="input" aria-label="Sound type" value={kind} onChange={e=>filter(e.target.value)}>
       <option value="">All sounds</option><option value="music">Music</option><option value="effect">Effects</option>

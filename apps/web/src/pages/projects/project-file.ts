@@ -246,6 +246,7 @@ function readProject(v: unknown): Project {
         ...(m.loop === undefined ? {} : { loop: bool(m.loop, 'music') }),
       };
     }),
+    ...(p.matchLevels === undefined ? {} : { matchLevels: bool(p.matchLevels, 'project') }),
     ...(p.aiLabel === undefined ? {} : { aiLabel: bool(p.aiLabel, 'project') }), ...(p.notes === undefined ? {} : { notes: readNotes(p.notes, new Set(scenes.map((s) => s.id))) }),
     brandKitId: snapshot ? id(p.brandKitId,'brand system') : null,
     ...snapshot && { brandVersion:snapshot.revision, brandSnapshot:snapshot },

@@ -10,6 +10,7 @@ See the [creator workflow guide](creator-workflows.md) for illustrated presenter
 - **Comments** provides per-scene threads, replies and resolution. Exchange project files to pass comments between reviewers. Display names are unverified and there is no live account synchronization. A rendered video omits the threads.
 - **Interactivity** stores scene choices by destination ID and supports HTTPS links, quizzes and immediate feedback. Check the branches with **Test interactions**. Generate each scene, then download the interactive HTML and open it in a browser. The standalone player embeds the rendered video and pauses at scene choices. The regular video export contains no buttons. The HTML contains an encoded copy of the entire video, which can require substantial memory.
 - **AI Edit** and generated portrait variations require a local ComfyUI checkpoint selected in AI Sources. Changing the denoising strength affects how closely the result follows the reference. Review all generated faces before saving. The image adapter has no identity lock.
+- **Match voice levels** in the Music panel evens out loud and quiet voices between scenes, in the preview and the exported video. It measures the speech in each recording, leaves silence out, and changes a scene’s volume by no more than half or double. Your recordings are not changed.
 
 ## Avatars and voices
 
