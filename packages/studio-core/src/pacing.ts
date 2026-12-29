@@ -1,6 +1,7 @@
 /** Warns about scenes that will be hard to follow. Only real timing is judged: an estimate would only judge itself. */
 import type { Project } from '@openheygen/contracts';
 import { cueText, sceneCues, scriptTrack } from './captions.ts';
+import { captionCapacity } from './compose.ts';
 
 export interface PacingIssue { sceneId: string; sceneIndex: number; kind: 'captions' | 'fast' | 'slow'; message: string }
 
@@ -21,7 +22,8 @@ export function pacingIssues(project: Project): PacingIssue[] {
     const issues: PacingIssue[] = [];
     const add = (kind: PacingIssue['kind'], message: string) => issues.push({ sceneId: scene.id, sceneIndex, kind, message });
     if (project.captions.enabled) {
-      const cues = sceneCues(scene, 42);
+      // The same lines the video shows: a vertical frame holds fewer characters than a wide one.
+      const cues = sceneCues(scene, captionCapacity(project.aspect, project.captions));
       const rushed = cues.filter((cue, i) => {
         // A caption stays up a moment after its words, until the next one. A line timed by hand ends where it was set.
         const end = cue.exact ? cue.end : Math.min(cue.end + 0.35, cues[i + 1]?.start ?? Infinity);
