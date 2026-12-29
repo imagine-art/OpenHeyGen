@@ -11,6 +11,13 @@ const seconds = (t: string) =>
     .replace(',', '.')
     .split(':')
     .reduce((n, part) => 60 * n + Number(part), 0);
+// One pass, so an escaped code such as &amp;lt; stays as written.
+const CHARACTERS: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', lrm: '\u200e', rlm: '\u200f' };
+function character(all: string, name: string) {
+  if (name[0] !== '#') return CHARACTERS[name] ?? all;
+  const code = Number(name[1]?.toLowerCase() === 'x' ? '0' + name.slice(1) : name.slice(1));
+  return code <= 0x10ffff ? String.fromCodePoint(code) : all;
+}
 export function captions(text: string): Cue[] {
   return text
     .replace(/\r/g, '')
@@ -26,8 +33,9 @@ export function captions(text: string): Cue[] {
               start,
               end,
               text: m[3]!
-                .replace(/<[^>]+>/g, '')
-                .replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&')
+                // Tags, and the {\an8} style codes many SubRip files carry.
+                .replace(/<[^>]+>|\{\\[^}]*\}/g, '')
+                .replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, character)
                 .replace(/\s+/g, ' ')
                 .trim(),
             },
