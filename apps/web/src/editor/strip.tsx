@@ -9,6 +9,7 @@ import { percent } from './controls.tsx';
 import { Thumb } from './frames.tsx';
 import { stamp } from './geometry.ts';
 import { Popover } from './menu.tsx';
+import { SceneNavigator } from './scene-navigator.tsx';
 import { PREVIEW_RATES } from './position.ts';
 import type { EditorState } from './state.ts';
 
@@ -75,7 +76,7 @@ export function Strip() {
   };
   const lengthOf = (i: number) => (timeline.sceneStarts[i + 1] ?? timeline.duration) - timeline.sceneStarts[i]!;
   return <section className={`ed-strip ${open ? '' : 'shut'}`} aria-label="Scenes">
-    <div className="ed-transport"><PlayButton /><Time /><Seek /><Speed /><Volume />
+    <div className="ed-transport"><PlayButton /><Time /><Seek /><Speed /><Volume /><SceneNavigator scenes={project.scenes} notes={project.notes} problems={problems} selected={scene.id} onSelect={id => state.select(id)} />
       <button type="button" className="ed-fold" aria-label={open ? 'Hide the scenes' : 'Show the scenes'} title={open ? 'Hide the scenes' : 'Show the scenes'} aria-expanded={open} onClick={() => setOpen(!open)}><ChevronDown size={16} /></button></div>
     {open ? <div className="ed-scenes"><div ref={lane} className="ed-lane">
       <ol>{project.scenes.map((s, i) => { const found = problems.get(s.id)?.[0]; const actions = interactions(s); const seconds = lengthOf(i); const estimated = !live.scenes[i]?.take && !isSilentScene(s); const length = `${seconds.toFixed(1)}s`; return <li key={s.id}>
