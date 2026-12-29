@@ -33,13 +33,20 @@ const TOOLS = [
 ] as const;
 const body = (Icon: LucideIcon, name: string, about: string) => <><i><Icon size={18} aria-hidden="true" /></i><span><b>{name}</b><span>{about}</span></span><ChevronRight size={15} aria-hidden="true" /></>;
 export default function AiPanel() {
-  const { page, openTool, project } = useEditor(); const open = TOOLS.find((t) => t.id === page);
-  usePanelHead(open?.name ?? null);
-  // Tools stay mounted, because leaving one must not lose a draft or stop work that is already paid for.
-  return <>{open ? null : <div className="ed-cards">{TOOLS.map(({ id, name, about, icon }) => <Fragment key={id}><button type="button" className="ed-toolcard" onClick={() => openTool('ai', id)}>{body(icon, name, about)}</button>
+  const { tool, page, openTool, project } = useEditor(); const open = TOOLS.find((t) => t.id === page);
+  // Tools stay mounted, here and in the studio, so a change of tool or a closed panel does not lose a draft
+  // or stop work that is already paid for. The exception is background removal and motion compositions,
+  // which still close when left. Leaving the project also ends the work.
+  return <>{tool === 'ai' ? <PanelTitle title={open?.name ?? null} /> : null}{open ? null : <div className="ed-cards">{TOOLS.map(({ id, name, about, icon }) => <Fragment key={id}><button type="button" className="ed-toolcard" onClick={() => openTool('ai', id)}>{body(icon, name, about)}</button>
     </Fragment>)}
     <a className="ed-toolcard" href={`#/translate?project=${encodeURIComponent(project.id)}`}>{body(Languages, 'Make a translation', 'A copy in another language, made on its own page')}</a></div>}
     {TOOLS.map(({ id, Tool }) => <div key={id} hidden={id !== page}><Tool /></div>)}</>;
+}
+
+/** Only drawn while AI Tools is showing, so the hidden panel leaves the other titles alone. */
+function PanelTitle({ title }: { title: string | null }) {
+  usePanelHead(title);
+  return null;
 }
 
 const CHANGES = ['Make it shorter', 'Make it simpler', 'Make it friendlier', 'Make it more formal'];
