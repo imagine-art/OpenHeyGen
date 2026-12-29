@@ -13,6 +13,7 @@ import { brandRule, checkPresenters, policyIssue } from '../pages/brand/policy.t
 import { useEditor } from './context.tsx';
 import { chargedBy, costLabel, describeCost, planScenes, stopsExport, totalCost, type RowStatus, type ScenePlan } from './generate.ts';
 import { AiLabelSwitch } from './controls.tsx';
+import { FlashCheck } from './flash-check.tsx';
 import type { Generator } from './generator.tsx';
 import { clock } from './geometry.ts';
 
@@ -82,6 +83,7 @@ function Content({ generator, onClose }: { generator: Generator; onClose: () => 
     </> : null}
 
     {licences.map((n) => <Notice key={n} tone="warn">{n}</Notice>)}
+    <FlashCheck />
     {exports}
   </>;
 }
