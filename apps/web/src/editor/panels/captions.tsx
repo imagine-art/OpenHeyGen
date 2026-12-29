@@ -4,6 +4,7 @@ import { Slider } from '@openheygen/ui-theme';
 import type { CSSProperties } from 'react';
 import { AiLabelSwitch, percent } from '../controls.tsx';
 import { useEditor } from '../context.tsx';
+import { CaptionReview } from './caption-review.tsx';
 import { CaptionTimingEditor } from './caption-timing.tsx';
 
 /** Lights up word by word, the way captions follow the voice. */
@@ -26,6 +27,7 @@ export default function CaptionsPanel() {
     </>}
     <p className="small muted">{estimated && 'Some word times are estimated. '}Download SRT or WebVTT from the project menu even when captions are hidden.</p>
     {scene.audioAssetId && <CaptionTimingEditor key={scene.id + ':' + scene.audioAssetId} scene={scene} />}
+    <CaptionReview />
     <AiLabelSwitch />
   </>;
 }

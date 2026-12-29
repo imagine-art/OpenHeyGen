@@ -20,3 +20,7 @@ These times are saved with the project and its backup. They change the preview, 
 ## Download subtitles
 
 For a separate file, open **Project menu** and choose **Export captions (SRT)** or **Export WebVTT (.vtt)**. Both work even when **Show captions** is off.
+
+## Review readability
+
+Open **Captions → Review caption readability** before delivering separate SRT or WebVTT files. The review uses the same cue text and scene clock as those downloads, even if captions are hidden. It flags missing text on scenes with narration, invalid timing, cues shorter than one second, cues over 74 visible characters and reading speeds above 20 characters per second. These are general editorial conventions across languages, not a compliance verdict. Filter findings and select a result to seek to that point in the preview. Estimated times can change after generation. Nothing is edited or sent to a provider.
