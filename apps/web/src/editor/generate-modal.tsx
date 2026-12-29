@@ -14,6 +14,7 @@ import { useEditor } from './context.tsx';
 import { chargedBy, costLabel, describeCost, planScenes, stopsExport, totalCost, type RowStatus, type ScenePlan } from './generate.ts';
 import { AiLabelSwitch } from './controls.tsx';
 import type { Generator } from './generator.tsx';
+import { PacingNotes } from './pacing-notes.tsx';
 import { clock } from './geometry.ts';
 
 export function GenerateModal({ open, onClose, generator }: { open: boolean; onClose: () => void; generator: Generator }) {
@@ -82,6 +83,7 @@ function Content({ generator, onClose }: { generator: Generator; onClose: () => 
     </> : null}
 
     {licences.map((n) => <Notice key={n} tone="warn">{n}</Notice>)}
+    <PacingNotes onShow={onClose} />
     {exports}
   </>;
 }

@@ -285,7 +285,7 @@ const CAPTION_CHARS: Record<Aspect, number> = { '16:9': 56, '9:16': 30, '1:1': 4
 /** Turkish and Azerbaijani have two letters i. Go by the script, because the language of the browser says nothing about it. */
 const capitals = (text: string, script: string): string => text.toLocaleUpperCase(/[ıİğĞ]/u.test(script) ? 'tr' : 'en');
 
-function captionCapacity(aspect: Aspect, settings: CaptionSettings): number {
+export function captionCapacity(aspect: Aspect, settings: CaptionSettings): number {
   const margin = clamp(settings.margin ?? .05, .05, .2);
   const scale = clamp(settings.scale ?? 1, .6, 1.8);
   return Math.max(10, Math.round(CAPTION_CHARS[aspect] * (1 - 2 * margin) / .9 / Math.max(scale, 1)));
