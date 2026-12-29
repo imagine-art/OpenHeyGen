@@ -1,4 +1,6 @@
 /** The canvas. Pixels come from drawFrame. Selection is a transparent layer on top. */
+import { SafeZoneOverlay, SafeZonePicker } from './safe-zone-overlay.tsx';
+import type { SafeZone } from './safe-zones.ts';
 import { FRAME_SIZE, type SceneElement, type TextElement } from '@openheygen/contracts';
 import { avatarBox, drawFrame, layerFrame, layerFont, layerTiming, visibleLayers } from '@openheygen/studio-core';
 import { Minimize2, Minus, Plus } from 'lucide-react';
@@ -27,7 +29,7 @@ export function Stage() {
   // Sizes and zoom are told for a full HD video, whatever the canvas behind them measures.
   const frame = FRAME_SIZE[project.aspect]; const unit = 1080 / Math.min(frame.width, frame.height); const full = { width: frame.width * unit, height: frame.height * unit };
   const area = useRef<HTMLDivElement>(null); const canvas = useRef<HTMLCanvasElement>(null);
-  const [fitted, setFitted] = useState({ width: 0, height: 0 }); const [zoom, setZoom] = useState(position.initial.zoom); const centre = useRef({ x: position.initial.x, y: position.initial.y });
+  const [fitted, setFitted] = useState({ width: 0, height: 0 }); const [zoom, setZoom] = useState(position.initial.zoom); const [safeZone, setSafeZone] = useState<SafeZone | null>(null); const centre = useRef({ x: position.initial.x, y: position.initial.y });
   const size = zoom === null ? fitted : { width: Math.round(full.width * zoom), height: Math.round(full.height * zoom) }; const shown = size.width / full.width;
   const [editing, setEditing] = useState<string | null>(null);
   const [tall, setTall] = useState(0); const [guides, setGuides] = useState({ x: false, y: false });
@@ -155,6 +157,7 @@ export function Stage() {
           </div>)}
           {guides.x ? <i className="ed-guide x" /> : null}{guides.y ? <i className="ed-guide y" /> : null}
         </div>}
+        {safeZone && project.aspect === '9:16' ? <SafeZoneOverlay zone={safeZone} /> : null}
       </div>
     </div>
             {!playing && selected?.element && editing !== selected.id ? <span className="ed-size" aria-hidden="true">{Math.round(selected.box.w * full.width)} x {Math.round(selected.box.h * full.height)}</span> : null}
@@ -163,6 +166,7 @@ export function Stage() {
       <Popover menu label={`Zoom, ${percent(shown)}`} className="ed-zoom-now" width={130} trigger={percent(shown)}>{(close) => <>
         <MenuItem checked={zoom === null} onClick={() => { setZoom(null); close(); }}>Fit</MenuItem>{ZOOMS.map((z) => <MenuItem key={z} checked={zoom === z} onClick={() => { setZoom(z); close(); }}>{percent(z)}</MenuItem>)}</>}</Popover>
       <button type="button" aria-label="Zoom in" title="Zoom in" disabled={shown >= MAX_ZOOM - 0.001} onClick={() => step(1)}><Plus size={16} /></button>
+      {project.aspect === '9:16' ? <SafeZonePicker zone={safeZone} onPick={setSafeZone} /> : null}
       <button type="button" aria-label="Fit the canvas" title="Fit the canvas" disabled={zoom === null} onClick={() => setZoom(null)}><Minimize2 size={14} /></button>
     </div>
     <p id="ed-canvas-help" className="sr-only">Arrow keys move it, with Shift for bigger steps and Alt to resize. Enter edits, Delete removes.</p>
