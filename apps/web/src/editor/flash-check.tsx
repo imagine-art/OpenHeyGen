@@ -1,4 +1,4 @@
-import { createPreview, flashDetector, luminance, type FlashRange } from '@openheygen/studio-core';
+import { createPreview, flashDetector, luminance, redness, type FlashRange } from '@openheygen/studio-core';
 import { Button, Notice, ProgressBar } from '@openheygen/ui-theme';
 import { useState } from 'react';
 import { useTask } from '../pages/common/use-task.ts';
@@ -6,8 +6,18 @@ import { useApp } from '../services.tsx';
 import { useEditor } from './context.tsx';
 import { clock } from './geometry.ts';
 
-/** Frames looked at for each second of video. Enough to catch up to about seven flashes a second. */
-const FPS = 15;
+/** Frames looked at for each second of video, the rate of an export. */
+const FPS = 30;
+
+/** Overlapping stretches are told once. */
+function joined(ranges: FlashRange[]): FlashRange[] {
+  const out: FlashRange[] = [];
+  for (const r of ranges.sort((a, b) => a.start - b.start)) {
+    const last = out.at(-1);
+    if (last && r.start <= last.end) last.end = Math.max(last.end, r.end); else out.push({ ...r });
+  }
+  return out;
+}
 
 /** Draws the video off screen, small, and looks for rapid flashing. */
 export function FlashCheck() {
@@ -22,16 +32,17 @@ export function FlashCheck() {
     const preview = await createPreview(canvas, project, store);
     try {
       if (!paint) throw new Error('This browser cannot read the picture, so the video was not checked.');
-      const detector = flashDetector(); const frames = Math.ceil(preview.durationSec * FPS);
+      const bright = flashDetector(); const red = flashDetector(); const frames = Math.ceil(preview.durationSec * FPS);
       for (let i = 0; i < frames; i++) {
         signal.throwIfAborted();
         await preview.seek(i / FPS);
         paint.drawImage(canvas, 0, 0, small.width, small.height);
-        detector.frame(i / FPS, luminance(paint.getImageData(0, 0, small.width, small.height).data));
+        const { data } = paint.getImageData(0, 0, small.width, small.height);
+        bright.frame(i / FPS, luminance(data)); red.frame(i / FPS, redness(data));
         // Lets the window repaint and the Cancel button respond.
         if (i % FPS === 0) { setDone(i / frames); await new Promise((resolve) => setTimeout(resolve)); }
       }
-      setResult({ project, ranges: detector.ranges() });
+      setResult({ project, ranges: joined([...bright.ranges(), ...red.ranges()]) });
     } finally { preview.destroy(); }
   });
   const fresh = result?.project === project ? result : null;

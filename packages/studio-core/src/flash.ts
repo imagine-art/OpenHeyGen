@@ -1,7 +1,7 @@
 /**
  * A screening check for rapid flashing, after the "three flashes or below" rule of WCAG 2.3.
- * It is a simplification: it looks at the whole frame and at brightness only, not at saturated red,
- * so finding nothing does not certify a video as safe.
+ * It is a simplification: it looks for changes of brightness and of saturated red over the whole frame,
+ * not over the part of the eye's view the standard describes, so finding nothing does not certify a video as safe.
  */
 export interface FlashRange { start: number; end: number }
 
@@ -21,7 +21,17 @@ export function luminance(rgba: Uint8ClampedArray): Float32Array {
   return out;
 }
 
-/** Give it frames in order, then ask which stretches flash. */
+/** How strongly each pixel is a saturated red, from 0 to 1. Red flashing is a hazard even at equal brightness. */
+export function redness(rgba: Uint8ClampedArray): Float32Array {
+  const out = new Float32Array(rgba.length >> 2);
+  for (let i = 0; i < out.length; i++) {
+    const r = rgba[i * 4]!; const sum = r + rgba[i * 4 + 1]! + rgba[i * 4 + 2]!;
+    out[i] = sum && r / sum >= 0.8 ? r / 255 : 0;
+  }
+  return out;
+}
+
+/** Give it frames in order, then ask which stretches flash. Brightness and redness each need their own detector. */
 export function flashDetector() {
   /** Per cell: the last turning point, and which way it has been moving since. */
   let marks: Float32Array | null = null; let ways: Int8Array;
