@@ -1,5 +1,6 @@
 /** Every AI source the app knows. Adding one = one file in adapters/ and one line here. */
 import type { ProviderAdapter, Stage } from '@openheygen/contracts';
+import { geminiTts } from './adapters/gemini-tts.ts';
 import { browserWriter } from './adapters/browser-writer.ts';
 import { browserVoice } from './adapters/browser-voice.ts';
 import { elevenlabs } from './adapters/elevenlabs.ts';
@@ -16,7 +17,7 @@ export { voices as browserVoices, speechFiles } from './adapters/voice-files.ts'
 export { textServiceId } from './adapters/openai-compatible.ts';
 export { STILL_PHOTO_ID } from './adapters/still-photo.ts';
 export { captionSpeech, type CaptionWord } from './adapters/caption-speech.ts';
-export const providers: ProviderAdapter[] = [stillPhoto, browserVoice, browserWriter, imagineart, localRunner, elevenlabs, openaiCompatible, fal, ...imageRunners.filter(p => p.imageRunner?.provider !== imagineart.manifest.id)];
+export const providers: ProviderAdapter[] = [stillPhoto, browserVoice, browserWriter, imagineart, localRunner, elevenlabs, geminiTts, openaiCompatible, fal, ...imageRunners.filter(p => p.imageRunner?.provider !== imagineart.manifest.id)];
 export const getProvider = (id: string): ProviderAdapter | undefined => providers.find((p) => p.manifest.id === id);
 export const providersFor = (stage: Stage): ProviderAdapter[] => providers.filter((p) => p.manifest.stages.includes(stage));
 export { default as rates } from './rates.json' with { type: 'json' };

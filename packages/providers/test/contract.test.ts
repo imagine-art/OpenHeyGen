@@ -12,7 +12,7 @@ it('has unique ids and working lookups', () => {
   expect(getProvider('nope')).toBeUndefined();
   expect(getProvider(STILL_PHOTO_ID)?.manifest.location).toBe('browser');
   expect(providersFor('talking-photo').map((p) => p.manifest.id)).toEqual(['still-photo', 'imagineart', 'local-runner', 'fal']);
-  expect(providersFor('voice').map((p) => p.manifest.id)).toEqual(['browser-voice', 'local-runner', 'elevenlabs', 'openai-compatible', 'fal']);
+  expect(providersFor('voice').map((p) => p.manifest.id)).toEqual(['browser-voice', 'local-runner', 'elevenlabs', 'gemini-tts', 'openai-compatible', 'fal']);
 });
 
 describe.each(providers.map((p) => [p.manifest.id, p] as const))('%s', (_id, p) => {

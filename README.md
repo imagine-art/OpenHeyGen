@@ -63,7 +63,7 @@ npm run dev
 | --- | --- | --- |
 | Browser | Edit scenes, record narration, add captions and export WebM or MP4 where supported. | [Follow the Studio guide](docs/tools/ai-studio.md) without a key. |
 | Local model | Read English scripts with Kokoro in the browser or create backgrounds with ComfyUI on your computer. | [Choose a model](docs/local-models.md) and check its download size. |
-| Provider account | Generate images with ImagineArt, fal or Replicate, or synthesize speech with ElevenLabs. | [Connect your own key](docs/provider-keys.md) in the appropriate source or runner. |
+| Provider account | Generate images with ImagineArt, fal or Replicate, or synthesize speech with ElevenLabs or Gemini TTS. | [Connect your own key](docs/provider-keys.md) in the appropriate source or runner. |
 
 [Compare every model and its price](https://imagine-art.github.io/OpenHeyGen/#/rates) in the app, with ImagineArt first and the other providers from the lowest price up.
 

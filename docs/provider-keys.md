@@ -7,7 +7,7 @@ Choose a provider for each task in **AI Sources**. For example, you can use your
 | Image creation | ImagineArt | fal, Replicate, ImagineArt |
 | Creative Studio paid video | — | fal |
 | Animation of a photo | ImagineArt, fal | — |
-| Voice | ElevenLabs, fal, compatible servers (not OpenAI itself) | — |
+| Voice | Gemini TTS, ElevenLabs, fal, compatible servers | — |
 | Script writing and translation | OpenAI or compatible | — |
 
 For images, **ImagineArt** and **ImagineArt via image runner** are separate choices. Likewise, a fal key entered under **Voice** only configures the direct connection. Paid video uses the key in the image runner.
@@ -43,6 +43,7 @@ Follow [manual pairing](local-models.md#pair-the-web-studio-manually). Enter the
 5. Try one short scene. Check the source and cost before generating. Voice previews can also use credits.
 
 ### Provider settings and data
+- **Gemini TTS** requires an API key from [Google AI Studio](https://aistudio.google.com/apikey). Enable the Gemini API and review your project quota and billing settings. The default model is `gemini-3.8-flash-lite-tts`; `gemini-3.8-flash-tts` is also supported. Gemini receives the script, selected model and voice, and stores the interaction so an accepted result can be retrieved after a reload. It returns WAV audio and does not receive photos. Gemini offers 30 prebuilt voices, supports scripts up to 5,000 characters and generates speech at normal speed (1×). Pricing depends on the selected model and input/output audio tokens. Check [Google's speech-generation guide](https://ai.google.dev/gemini-api/docs/speech-generation) for current details.
 
 - **ElevenLabs** needs access to read voices and generate speech. Enable creation or conversion only for the tools you use. Speech sends the script and selected voice. Voice tools may also send a recording or description.
 - **fal** receives the script for speech. Animation uploads the photo and audio for the model provider. Anyone with the uploaded file links can open them. The app requests a one-day expiry.
