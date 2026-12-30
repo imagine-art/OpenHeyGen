@@ -11,7 +11,7 @@ import { AppProvider } from '../services.tsx';
 import { App } from '../shell/app.tsx';
 import { setUpBrowser, sound } from './browser.ts';
 
-const fake = vi.hoisted(() => ({ spoken: [] as string[], animated: [] as number[], prepared: 0, keys: new Set<string | undefined>() }));
+const fake = vi.hoisted(() => ({ spoken: [] as string[], animated: [] as number[], prepared: 0, keys: new Set<string | undefined>(), hold: false, stopped: false, finish: (() => {}) as () => void }));
 vi.mock('@openheygen/providers', async (load) => {
   const real = await load<typeof import('@openheygen/providers')>(); const { sound: make } = await import('./browser.ts');
   // Like the local runner, this source learns its real limits only when it is asked.
@@ -22,7 +22,12 @@ vi.mock('@openheygen/providers', async (load) => {
     prepare: async () => { fake.prepared++; limits.maxChars = 60; limits.maxSeconds = 5; },
     voice: {
       get maxChars() { return limits.maxChars; }, listVoices: async () => [{ id: 'v1', name: 'Robin' }], estimate: () => ({ usd: 0.01, note: '' }),
-      speak: async ({ text }, ctx) => { fake.spoken.push(text); fake.keys.add(ctx.credentials.apiKey); return { audio: make(4, text) }; },
+      speak: async ({ text }, ctx) => {
+        fake.spoken.push(text); fake.keys.add(ctx.credentials.apiKey);
+        // A test can leave the request open until it calls fake.finish.
+        if (fake.hold) await new Promise<void>((resolve, reject) => { fake.finish = resolve; ctx.signal.addEventListener('abort', () => { fake.stopped = true; reject(ctx.signal.reason); }); });
+        return { audio: make(4, text) };
+      },
     },
     talkingPhoto: {
       minSeconds: 1, get maxSeconds() { return limits.maxSeconds; }, resolutions: ['480p', '720p'], estimate: () => ({ usd: 0.1, note: '' }),
@@ -37,7 +42,7 @@ vi.mock('@openheygen/providers', async (load) => {
 let store: StudioStore; let root: Root; let n = 0;
 beforeEach(async () => {
   setUpBrowser(); localStorage.clear(); sessionStorage.clear(); document.body.innerHTML = '<div id="root"></div>';
-  Object.assign(fake, { spoken: [], animated: [], prepared: 0, keys: new Set() });
+  Object.assign(fake, { spoken: [], animated: [], prepared: 0, keys: new Set(), hold: false, stopped: false, finish: () => {} });
   store = await openStore(`flow-${n++}`);
 });
 afterEach(async () => { await act(async () => root.unmount()); });
@@ -215,4 +220,41 @@ test('a template layout replaces text and shapes, and keeps the pictures of the 
   const elements = await until('the layout saved', async () => { const e = (await project()).scenes[0]!.elements; return e.some((x) => x.id === 'old') ? null : e; });
   expect(elements.map((e) => e.type)).toEqual(['shape', 'text', 'text', 'image']);
   expect(elements.at(-1)).toEqual(picture);
+});
+
+const question = () => [...document.querySelectorAll('h2')].find((h) => h.textContent === 'Leave while work is running?');
+const back = () => act(async () => { history.back(); });
+/** Opens the studio from the projects page and leaves one voice request waiting. Returns the studio address. */
+async function startHeldVoice(): Promise<string> {
+  fake.hold = true;
+  localStorage.setItem('ov.settings', JSON.stringify({ sources: { voice: 'cloud', 'talking-photo': 'cloud' } })); sessionStorage.setItem('ov.keys.cloud', '{"apiKey":"k"}');
+  const photo = await store.addAsset({ kind: 'image', name: 'p', blob: new Blob(['photo'], { type: 'image/png' }) });
+  await store.avatars.put({ id: 'a', name: 'Ada', photoAssetId: photo.id, consent: { basis: 'self', attestedAt: 1 }, createdAt: 1 });
+  const made = createProject(); await store.projects.put({ ...made, scenes: [{ ...made.scenes[0]!, script: 'Short words.', avatarId: 'a', voice: { providerId: 'cloud', voiceId: 'v1', name: 'Robin', speed: 1, volume: 1 } }] });
+  await open('projects');
+  await act(async () => { location.hash = `#/studio/${made.id}`; });
+  await one('textarea.ed-text'); await press('Generate'); await press('Generate 1 scene');
+  await until('the voice request', () => fake.spoken.length === 1);
+  return location.hash;
+}
+
+test('browser Back asks before it stops running work', async () => {
+  const studio = await startHeldVoice();
+  await back(); await until('the question', question);
+  expect(location.hash).toBe(studio); expect(document.querySelector('.ed')).not.toBeNull(); expect(fake.stopped).toBe(false);
+  await press('Stay here'); expect(fake.stopped).toBe(false);
+  await back(); await until('the question again', question);
+  await press('Stop and leave');
+  await until('the projects page', () => location.hash === '#/projects' && !document.querySelector('.ed'));
+  expect(fake.stopped).toBe(true); expect(question()).toBeUndefined();
+});
+
+test('work that finishes while the question is open is kept, and Back then leaves', async () => {
+  await startHeldVoice();
+  await back(); await until('the question', question);
+  await act(async () => fake.finish());
+  await until('the take and an idle button', async () => (await project()).scenes[0]!.take && document.querySelector('.ed-generate')?.textContent === 'Generate');
+  await press('Stay here'); await back();
+  await until('the projects page', () => location.hash === '#/projects' && !document.querySelector('.ed'));
+  expect(question()).toBeUndefined(); expect((await project()).scenes[0]!.take).toBeTruthy();
 });

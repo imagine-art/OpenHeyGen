@@ -1,7 +1,12 @@
 /** Hash routes, because GitHub Pages cannot rewrite paths. An empty one is the public page, the app starts at home. */
 import { useSyncExternalStore } from 'react';
 export interface Route { page: string; id: string | null; query: URLSearchParams }
-const read = () => location.hash || '#/';
+const address = () => location.hash || '#/';
+/** The page that stays open while it works, whatever the address says. */
+let held: string | null = null;
+const read = () => held ?? address();
+/** go(BACK) goes to the page the browser was opening when a held page stopped it. */
+export const BACK = 'back';
 function safeDecode(value: string): string {
   try { return decodeURIComponent(value); } catch { return value; }
 }
@@ -32,5 +37,19 @@ function subscribe(onChange: () => void) {
   };
 }
 export function useRoute(): Route { return parseRoute(useSyncExternalStore(subscribe, read)); }
-/** go('studio/abc'), go('settings') */
-export function go(path: string): void { location.hash = `#/${path}`; }
+/** Keeps this page open while it works. Back has already changed the address when we hear of it, so put the address back and let the page ask. Returns a function that lets go. */
+export function holdPage(onLeave: () => void): () => void {
+  const page = held = address();
+  const off = subscribe(() => {
+    if (!held || address() === page) return;
+    history.pushState(null, '', page);
+    onLeave();
+  });
+  return () => { off(); held = null; };
+}
+/** go('studio/abc'), go('settings'), go(BACK) */
+export function go(path: string): void {
+  // The app only calls this once the user may leave, so stop holding the page.
+  held = null;
+  if (path === BACK) history.back(); else location.hash = `#/${path}`;
+}

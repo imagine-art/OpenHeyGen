@@ -2,13 +2,13 @@ import type { Aspect } from '@openheygen/contracts';
 import { buildSrt, scriptTrack } from '@openheygen/studio-core';
 import { Button, IconButton, Modal, Notice } from '@openheygen/ui-theme';
 import { Captions, Check, CircleHelp, CloudAlert, CloudCheck, CloudUpload, Clapperboard, Copy, FileDown, Image, Languages, Menu, MessageSquare, PanelLeft, Pencil, Redo2, Smartphone, Search, Trash2, Undo2, UserRoundPlus } from 'lucide-react';
-import { lazy, Suspense, useCallback, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { CoverPicker } from './cover-picker.tsx';
 import { download, fileName } from '../pages/common/format.ts';
 import { duplicateProject, openNew, patchProjects } from '../pages/common/projects.ts';
 import { ASPECTS } from '../pages/common/ui.tsx';
 import { messageOf } from '../pages/common/use-task.ts';
-import { go } from '../router.ts';
+import { BACK, go, holdPage } from '../router.ts';
 import { useApp, useCollection } from '../services.tsx';
 import { useQuickFind } from '../shell/quick-find.tsx';
 import { Lying } from '../shell/icons.tsx';
@@ -63,6 +63,11 @@ export function TopBar({ generator, onGenerate }: { generator: Generator; onGene
     else if (snap.save === 'failed' || snap.conflict) setUnsaved(path);
     else void saveAndLeave(path);
   };
+  // Browser Back asks the same question as the button for projects.
+  useEffect(() => {
+    if (!generator.busy) return;
+    return holdPage(() => setLeaving(BACK));
+  }, [generator.busy]);
   const find = useQuickFind(leave);
   const rename = () => requestAnimationFrame(() => { const el = document.querySelector<HTMLInputElement>('#ed-title'); el?.focus(); el?.select(); });
   const duplicate = () => state.flush().then(() => openNew(store, duplicateProject(project))).catch((e: unknown) => toast(messageOf(e)));
