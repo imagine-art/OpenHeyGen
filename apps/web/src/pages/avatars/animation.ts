@@ -27,7 +27,7 @@ export async function animatePortrait(
   };
   await verify();
   const source = await dataUrl(photo.blob, signal);
-  const { url } = await runMedia('animate', {
+  const { url, done } = await runMedia('animate', {
     source, prompt: prompt.trim(), ratio: aspect, frames: 16 * seconds + 1,
   }, signal, report, verify);
   await verify();
@@ -37,6 +37,7 @@ export async function animatePortrait(
     const response = await fetch(url, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
     if (!response.ok) throw Error('Download failed.');
     const clip = await inspect(await response.blob(), 'Motion shot');
+    done();
     signal.throwIfAborted();
     return clip.blob;
   } catch {

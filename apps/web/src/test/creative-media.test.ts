@@ -33,7 +33,7 @@ test('submits the requested task once and polls the paired runtime', async () =>
     return Response.json({ url: 'https://fal.media/demo.mp4' })
   })
   vi.stubGlobal('fetch', call)
-  await expect(runMedia('film', { frames: 81, kind: 'unknown' })).resolves.toEqual({
+  await expect(runMedia('film', { frames: 81, kind: 'unknown' })).resolves.toMatchObject({
     url: 'https://fal.media/demo.mp4',
   })
   expect(call).toHaveBeenCalledTimes(2)

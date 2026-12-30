@@ -116,7 +116,7 @@ export function VideoCard({
       const source = model ? await prepare(app.store, false, signal) : undefined
       save(undefined)
       saveLink(undefined)
-      const { url } = await runMedia(
+      const { url, done } = await runMedia(
         model ? 'animate' : 'film',
         {
           prompt,
@@ -138,6 +138,7 @@ export function VideoCard({
         throw Error('The result is not a video. Open the provider link to inspect it.')
       const aspect = ratio === '9:16' || ratio === '1:1' ? ratio : '16:9'
       save(await saveShot(app.store, blob, prompt, aspect, parseInt(duration, 10), signal))
+      done()
     })
   return (
     <div className="cr-card">

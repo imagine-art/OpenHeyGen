@@ -119,7 +119,7 @@ export function useFaceEdit(showResult = true) {
       signal.throwIfAborted();
       const started = performance.now();
       setMessage('Sending files…');
-      const { url } = await runMedia(
+      const { url, done } = await runMedia(
         edit.kind,
         { ...input, video, rights: true },
         signal,
@@ -140,6 +140,7 @@ export function useFaceEdit(showResult = true) {
         signal.throwIfAborted();
         if (!blob.size || !blob.type.startsWith('video/')) throw Error('Video missing.');
         const result = await inspect(blob, edit.kind === 'lipsync' ? 'Lip sync' : edit.facesOnly ? 'Face swap' : 'Recast');
+        done();
         signal.throwIfAborted();
         if (showResult) setResult(result.blob);
         return result;

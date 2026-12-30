@@ -90,6 +90,7 @@ function StudioMedia({ mode,onBusy }: { mode: 'video' | 'edit' | 'remove'; onBus
       if ((!video || animate) && !source) throw new Error('Select a picture first.');
       const image = source ? await dataUrl(source.blob) : '';
       let blob: Blob;
+      let done = () => {};
       if (edit) {
         const adapter = local?.adapter.image;
         if (!adapter?.edit || !local)
@@ -102,12 +103,14 @@ function StudioMedia({ mode,onBusy }: { mode: 'video' | 'edit' | 'remove'; onBus
           )
         ).image;
       } else {
-        const { url } = await runMedia(
+        const paid = await runMedia(
           video ? (animate ? 'animate' : 'film') : 'remove',
           video ? { prompt, source: image, ratio: project.aspect, frames:81 } : { source: image },
           ctx.signal,
           setStatus,
         );
+        const { url } = paid;
+        done = paid.done;
         setLink(url);
         setStatus('Downloading…');
         const response = await fetch(url, { signal: ctx.signal, credentials: 'omit' });
@@ -117,6 +120,7 @@ function StudioMedia({ mode,onBusy }: { mode: 'video' | 'edit' | 'remove'; onBus
       ctx.signal.throwIfAborted();
       if (video) {
         const asset = await saveShot(store,blob,prompt,project.aspect,5,ctx.signal);
+        done();
         const clip = await videoLayer(store, project, asset.name, blob,asset.id);
         ctx.signal.throwIfAborted();
         state.addElements(scene.id, [clip]);
@@ -125,6 +129,7 @@ function StudioMedia({ mode,onBusy }: { mode: 'video' | 'edit' | 'remove'; onBus
         check.close();
         if (layer) {
           const asset = await store.addAsset({ kind: 'image', name: edit ? 'Edited picture' : 'Cutout', blob });
+          done();
           ctx.signal.throwIfAborted();
           const current = state.getSnapshot().project.scenes.find(s=>s.id===scene.id)?.elements.find(e=>e.id===layer.id);
           if (current?.type!=='image' || current.assetId!==id || current.clipAssetId)
@@ -132,6 +137,7 @@ function StudioMedia({ mode,onBusy }: { mode: 'video' | 'edit' | 'remove'; onBus
           state.updateElement(scene.id, layer.id, { assetId: asset.id });
         } else if (avatar) {
           const copy = await saveLook(store,avatar,avatar.name.slice(0,70)+' · Cutout',blob);
+          done();
           ctx.signal.throwIfAborted();
           if (state.getSnapshot().project.scenes.find(s=>s.id===scene.id)?.avatarId!==avatar.id)
             throw Error('The presenter changed. Your cutout is saved in Avatars.');
