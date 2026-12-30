@@ -25,6 +25,26 @@ export function chunkSentences(text: string, maxWords = WORDS_PER_SCENE): string
   if (current.trim()) out.push(current.trim());
   return out;
 }
+/** Settings that some editors keep above the text. A blank line inside means it is part of the script. */
+const FRONT_MATTER = /^---[ \t]*\n(?=[\w-]+:(?:\s))(?:(?!---|\.\.\.)[^\n]*\S[^\n]*\n)+(?:---|\.\.\.)[ \t]*(?:\n|$)/;
+/** Emphasis stays inside one paragraph. A star beside a number is a sum, and an underscore inside a word is part of a name. */
+const STARS = /(?<![\p{N}*\\])\*(?=[^\s*])((?:[^*\n]|\n(?!\s*\n))*?[^\s*\\])\*(?![\p{N}*])/gu;
+const UNDERSCORES = /(?<![\p{L}\p{M}\p{N}_\\])_(?=[^\s_])((?:[^_\n]|\n(?!\s*\n)|(?<=[\p{L}\p{N}])_(?=[\p{L}\p{N}]))*?[^\s_\\])_(?![\p{L}\p{M}\p{N}_])/gu;
+/** Only what is meant to be read aloud: no headings, private comments, crossed-out text or formatting marks. */
+function markdownWords(text: string): string {
+  return text.replace(FRONT_MATTER, '')
+    .replace(/(?<![ \t])[ \t]*<!--[^]*?-->/g, '')
+    .replace(/!\[[^\]]*\]\((?:[^()\n]|\([^()\n]*\))*\)/g, '')
+    .replace(/\[([^\]]*)\]\((?:[^()\n]|\([^()\n]*\))*\)/g, '$1')
+    .replace(/^#{1,6}\s.*$/gm, '\n')
+    // A heading can also be one line with a row of equals signs below it.
+    .replace(/(?:(?<!\S[^\n]*\n)^(?=[^\n]*\S)[^\n]*\n|^)[ \t]*={2,}[ \t]*$/gm, '\n')
+    .replace(/^[ \t]*([-*_])([ \t]*\1){2,}[ \t]*$/gm, '\n')
+    .replace(/^[ \t]*[-*+>][ \t]+/gm, '')
+    .replace(/(?<![ \t])[ \t]*(?<!~)~~(?=[^\s~])(?:[^~\n]|\n(?!\s*\n))*?(?<!\s)~~(?!~)/g, '')
+    .replace(/(\*\*|__|`)/g, '')
+    .replace(STARS, '$1').replace(UNDERSCORES, '$1');
+}
 export function parseScript(text: string, name = ''): string[] {
   const clean = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   if (/\.(srt|vtt)$/i.test(name) || /^\s*(\d+\n)?[\d:.,]+ --> [\d:.,]+/m.test(clean)) {
@@ -34,7 +54,7 @@ export function parseScript(text: string, name = ''): string[] {
     });
     return chunkSentences(decodeEntities(spoken.join(' ').replace(/<[^>]*>|\{\\[^}]*\}/g, '')).replace(/\s+/g, ' '));
   }
-  if (/\.(md|markdown)$/i.test(name)) return paragraphs(clean.replace(/!\[[^\]]*\]\((?:[^()\n]|\([^()\n]*\))*\)/g, '').replace(/\[([^\]]*)\]\((?:[^()\n]|\([^()\n]*\))*\)/g, '$1').replace(/^#{1,6}\s.*$/gm, '\n').replace(/^[ \t]*([-*_])([ \t]*\1){2,}[ \t]*$/gm, '\n').replace(/^[ \t]*[-*+>][ \t]+/gm, '').replace(/(\*\*|__|`)/g, ''));
+  if (/\.(md|markdown)$/i.test(name)) return paragraphs(markdownWords(clean));
   return paragraphs(clean);
 }
 export function titleFrom(text: string): string {

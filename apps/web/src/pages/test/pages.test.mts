@@ -167,6 +167,28 @@ describe('scripts', () => {
   it('reads the words of Markdown links, not their addresses', () => {
     expect(parseScript('See [our guide](https://example.com/a_(b)) today. ![logo](logo.png)', 'a.md')).toEqual(['See our guide today.']);
   });
+  it('leaves out Markdown emphasis marks', () => {
+    const read = (text: string) => parseScript(text, 'a.md');
+    expect(read('This is *really* important, _truly_.')).toEqual(['This is really important, truly.']);
+    expect(read('A ***very*** big day. *One **two** three*')).toEqual(['A very big day. One two three']);
+    expect(read('这是*重点*内容。 *Two\nlines* and _my_var too_')).toEqual(['这是重点内容。 Two lines and my_var too']);
+    expect(read('* First *point*\n* Second')).toEqual(['First point Second']);
+  });
+  it('keeps stars and underscores that are not Markdown emphasis', () => {
+    for (const text of ['Call my_var_name and 2 * 3 * 4.', 'Then 2*3*4 and 5*x or 6*y.', 'From $5* a month. Terms* apply.', 'Use _private and other_name.'])
+      expect(parseScript(text, 'a.md')).toEqual([text]);
+    expect(parseScript('One *star.\n\nAnother* star.', 'a.md')).toEqual(['One *star.', 'Another* star.']);
+    expect(parseScript('Plain *text* <!-- stays --> ~~whole~~')).toEqual(['Plain *text* <!-- stays --> ~~whole~~']);
+  });
+  it('leaves out Markdown comments and crossed-out text', () => {
+    expect(parseScript('Hello <!-- note to self --> there <!-- two\n\nparts -->.\n\nBuy ~~old~~ new ~~things~~.', 'a.md')).toEqual(['Hello there.', 'Buy new.']);
+    expect(parseScript('About ~~5 or ~6 people.', 'a.md')).toEqual(['About ~~5 or ~6 people.']);
+  });
+  it('leaves out underlined Markdown headings and settings above the text', () => {
+    expect(parseScript('---\ntitle: My post\ntags:\n  - one\n---\nTitle\n=====\nBody text.\n\nMore\n===', 'a.md')).toEqual(['Body text.']);
+    expect(parseScript('---\n\nHost: Hello.\n\n---\n\nBye.', 'a.md')).toEqual(['Host: Hello.', 'Bye.']);
+    expect(parseScript('Spoken line.\nLast line.\n===\nNext.', 'a.md')).toEqual(['Spoken line. Last line.', 'Next.']);
+  });
   it('makes a title', () => { expect(titleFrom('  Hello there, everyone.\nMore')).toBe('Hello there, everyone'); expect(titleFrom('')).toBe('Untitled Video'); });
 });
 
