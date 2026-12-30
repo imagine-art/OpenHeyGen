@@ -25,6 +25,50 @@ export function encodeWav({ samples, sampleRate }: DecodedAudio): Blob {
   return new Blob([view.buffer], { type: 'audio/wav' });
 }
 
+/** Write a browser AudioBuffer as interleaved, little-endian, 16-bit PCM WAV. */
+export function encodeAudioBufferWav(buffer: Pick<AudioBuffer, 'numberOfChannels' | 'length' | 'sampleRate' | 'getChannelData'>): Blob {
+  const channels = buffer.numberOfChannels;
+  const { length, sampleRate } = buffer;
+  if (!Number.isInteger(channels) || channels < 1 || channels > 2 || !Number.isInteger(length) || length < 1
+      || !Number.isInteger(sampleRate) || sampleRate < 1) {
+    throw new Error('The browser returned an invalid audio buffer. Try exporting the soundtrack again.');
+  }
+
+  const dataBytes = length * channels * 2;
+  if (!Number.isSafeInteger(dataBytes) || dataBytes > 0xffff_ffff - 36) {
+    throw new Error('This soundtrack is too long for a standard WAV file. Split the project into shorter parts.');
+  }
+
+  const view = new DataView(new ArrayBuffer(44 + dataBytes));
+  const tag = (at: number, value: string) => {
+    for (let i = 0; i < value.length; i++) view.setUint8(at + i, value.charCodeAt(i));
+  };
+  tag(0, 'RIFF');
+  view.setUint32(4, 36 + dataBytes, true);
+  tag(8, 'WAVEfmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, channels, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * channels * 2, true);
+  view.setUint16(32, channels * 2, true);
+  view.setUint16(34, 16, true);
+  tag(36, 'data');
+  view.setUint32(40, dataBytes, true);
+
+  const channelData = Array.from({ length: channels }, (_, channel) => buffer.getChannelData(channel));
+  let offset = 44;
+  for (let frame = 0; frame < length; frame++) {
+    for (let channel = 0; channel < channels; channel++) {
+      const raw = channelData[channel]![frame]!;
+      const sample = Number.isFinite(raw) ? Math.max(-1, Math.min(1, raw)) : 0;
+      view.setInt16(offset, Math.round(sample * (sample < 0 ? 32768 : 32767)), true);
+      offset += 2;
+    }
+  }
+  return new Blob([view.buffer], { type: 'audio/wav' });
+}
+
 export function padAudio(audio: DecodedAudio, minSeconds: number): DecodedAudio {
   const samples = new Float32Array(Math.max(audio.samples.length, Math.ceil(minSeconds * audio.sampleRate)));
   samples.set(audio.samples);

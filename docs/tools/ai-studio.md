@@ -18,6 +18,7 @@ Build a video scene by scene. Choose **Start blank** or edit the sample script a
 2. Generate the requested scenes. After changing narration, a voice or an avatar, regenerate affected scenes so the video uses the latest takes.
 3. Under **Ready to export**, choose an available format and **Export video**. Formats depend on the browser. Keep the tab visible during export; WebM can be encoded frame by frame where supported, while other formats record in real time.
 4. Select **Download**. If there is space, the browser also saves a copy in **Projects → Exported Videos**.
+5. To deliver the soundtrack separately, choose **Export soundtrack (WAV)**. It mixes narration, audio from video layers and background music on the same project timeline, including the project's voice levels and music ducking, without encoding the pictures.
 
 ## Save a cover image
 

@@ -1,5 +1,6 @@
 import { checkReferences, references } from './permissions.ts';
 import type { ExportFormat } from './api.ts';
+import { encodeAudioBufferWav } from './audio.ts';
 import { layerTiming, isVisible } from './layer-timing.ts';
 /** Preview and export. Both run the same player, so what you see is what you get. */
 import { FRAME_SIZE, type Project, type TakeSegment } from '@openheygen/contracts';
@@ -355,18 +356,18 @@ class Player {
 }
 
 const NEVER = new AbortController().signal;
-interface LoadOptions { canvas: HTMLCanvasElement; project: Project; store: StudioStore; hooks: PlayerHooks; signal?: AbortSignal; output(audio: AudioContext): AudioNode }
+interface LoadOptions { canvas: HTMLCanvasElement; project: Project; store: StudioStore; hooks: PlayerHooks; signal?: AbortSignal; audioOnly?: boolean; output(audio: AudioContext): AudioNode }
 
-async function loadPlayer({ canvas, project: source, store, hooks, signal = NEVER, output }: LoadOptions): Promise<Player> {
+async function loadPlayer({ canvas, project: source, store, hooks, signal = NEVER, audioOnly = false, output }: LoadOptions): Promise<Player> {
   const audio = new AudioContext();
   try {
     const sceneName = (i: number) => `Scene ${i + 1}`;
     const clipSounds = new Map<string, AudioBuffer>();
     const speech = new Map<string, AudioBuffer>(); const videoBlobs = new Map<string, Blob>();
     const loadSegment = async ({ audioAssetId, videoAssetId }: TakeSegment): Promise<boolean> => {
-      const voice = await store.assets.get(audioAssetId); const video = videoAssetId ? await store.assets.get(videoAssetId) : null;
+      const voice = await store.assets.get(audioAssetId); const video = videoAssetId && !audioOnly ? await store.assets.get(videoAssetId) : null;
       throwIfCancelled(signal);
-      if (!voice || (videoAssetId && !video)) return false;
+      if (!voice || (!audioOnly && videoAssetId && !video)) return false;
       if (!speech.has(audioAssetId)) {
         const buffer = await voice.blob.arrayBuffer().then((b) => audio.decodeAudioData(b)).catch(() => null);
         if (!buffer) return false;
@@ -381,7 +382,7 @@ async function loadPlayer({ canvas, project: source, store, hooks, signal = NEVE
         if (layer.type !== 'image' || !layer.clipAssetId || layer.hidden) continue;
         const asset = await store.assets.get(layer.clipAssetId);
         if (asset?.kind === 'video') {
-          videoBlobs.set(asset.id, asset.blob);
+          if (!audioOnly) videoBlobs.set(asset.id, asset.blob);
           if (layer.video?.volume && !clipSounds.has(asset.id)) {
             const buffer = await asset.blob.arrayBuffer().then(bytes => audio.decodeAudioData(bytes)).catch(() => null);
             throwIfCancelled(signal);
@@ -389,7 +390,8 @@ async function loadPlayer({ canvas, project: source, store, hooks, signal = NEVE
             clipSounds.set(asset.id, buffer);
           }
         }
-        else if (hooks.strict) throw new Error(sceneName(i) + ' is missing a video layer. Replace it before exporting.');
+        else if (hooks.strict && !audioOnly) throw new Error(sceneName(i) + ' is missing a video layer. Replace it before exporting.');
+        else if (audioOnly && layer.video?.volume) throw new Error(sceneName(i) + ' cannot read the sound of ' + layer.name + '. Restore the video file or mute the clip.');
       }
       let whole = true;
       for (const segment of scene.take?.segments ?? []) whole = await loadSegment(segment) && whole;
@@ -398,7 +400,9 @@ async function loadPlayer({ canvas, project: source, store, hooks, signal = NEVE
     }
     const captions = hooks.strict && source.captions.burnIn === false ? { ...source.captions, enabled:false } : source.captions;
     const project = { ...source, scenes, captions };
-    const { images, missing } = await loadFrameImages(project, store);
+    const { images, missing } = audioOnly
+      ? { images: new Map<string, CanvasImageSource>(), missing: [] as string[] }
+      : await loadFrameImages(project, store);
     if (hooks.strict && missing.length) {
       const i = project.scenes.findIndex((s) => [...pictureAssets({ ...project, scenes: [s] })].some((id) => missing.includes(id)));
       throw new Error(i < 0 ? 'An avatar photo is missing or damaged. Add the avatar again, then export.' : `${sceneName(i)} has a picture that is missing or damaged. Replace it, then export.`);
@@ -410,11 +414,11 @@ async function loadPlayer({ canvas, project: source, store, hooks, signal = NEVE
       music = track ? await track.blob.arrayBuffer().then((b) => audio.decodeAudioData(b)).catch(() => null) : null;
       if (!music && hooks.strict) throw new Error(`The music file ${project.music.name} is missing or damaged. Choose another track, then export.`);
     }
-    await Promise.all([loadFrameFonts(projectText(project)),loadBrand(store,project.brandKitId,project.brandSnapshot)]);
+    if (!audioOnly) await Promise.all([loadFrameFonts(projectText(project)),loadBrand(store,project.brandKitId,project.brandSnapshot)]);
     throwIfCancelled(signal);
     const speakers = new Map<number, SpeakerFrames>();
     const cache = new Map<string, SpeakerFrames>();
-    for (const [i, scene] of project.scenes.entries()) {
+    if (!audioOnly) for (const [i, scene] of project.scenes.entries()) {
       if (!scene.layout.speechMotion || !scene.avatarId || !scene.take?.segments.some(s => !s.videoAssetId)) continue;
       const avatar = await store.avatars.get(scene.avatarId);
       if (!avatar || !hasConsent(avatar)) continue;
@@ -505,6 +509,61 @@ export async function renderProject({ store, project, signal, onProgress, format
   if (!type && format) throw new Error('This browser cannot export '+format.toUpperCase()+'. Choose a supported format and try again.');
   if (!type) throw new Error('This browser cannot record video or export a file. Use a current version of Chrome, Edge, Firefox or Safari.');
   return recordProject({ store, project, signal, onProgress, format }, canvas, type);
+}
+
+export async function audioRenderProblems(project: Project, store: StudioStore): Promise<string[]> {
+  if (!project.scenes.length) return ['Add a scene first.'];
+  const recordings = (await Promise.all(project.scenes.map((s) => s.audioAssetId ? store.assets.get(s.audioAssetId) : undefined)))
+    .filter((asset) => asset !== undefined);
+  const problems = await Promise.all(project.scenes.map(async (scene, i) => {
+    // Audio export does not use the presenter photo, but uploaded recordings still need consent.
+    const blocked = sceneProblems(scene, [], recordings).find((p) => p.code === 'missing-recording' || p.code === 'no-recording-consent');
+    if (blocked) return `Scene ${i + 1}: ${blocked.message}`;
+    if (isSilentScene(scene)) return null;
+    if (!scene.take?.segments.length) return `Scene ${i + 1} is not generated yet. Generate it, then export.`;
+    return await isTakeCurrent(scene) ? null : `Scene ${i + 1} changed after it was generated. Generate it again, then export.`;
+  }));
+  return problems.filter((problem) => problem !== null);
+}
+
+/** Export the project's complete audio mix as PCM WAV without rendering or encoding its pictures. */
+export async function renderAudioProject({ store, project, signal, onProgress }: RenderOptions): Promise<RenderResult> {
+  throwIfCancelled(signal);
+  const problems = await audioRenderProblems(project, store);
+  if (problems.length) throw new Error(problems.join(' '));
+  const refs = references(project);
+  await checkReferences(store, { avatars: [], recordings: refs.recordings });
+  if (typeof OfflineAudioContext === 'undefined') {
+    throw new Error('This browser cannot render a WAV soundtrack offline. Use a current version of Chrome, Edge, Firefox or Safari.');
+  }
+
+  const sampleRate = 48_000;
+  const durationSec = buildTimeline(project).duration;
+  const frames = Math.ceil(durationSec * sampleRate);
+  if (!Number.isSafeInteger(frames) || frames < 1) throw new Error('This project has no audio timeline to export.');
+  if (frames * 4 > 0xffff_ffff - 36) throw new Error('This soundtrack is too long for a standard WAV file. Split the project into shorter parts.');
+
+  let player: Player | undefined;
+  try {
+    onProgress?.(0.05);
+    const canvas = document.createElement('canvas');
+    player = await loadForExport({
+      canvas, project, store, signal, audioOnly: true,
+      output: (audio) => audio.destination,
+      hooks: { strict: true },
+    });
+    throwIfCancelled(signal);
+    onProgress?.(0.2);
+    const offline = new OfflineAudioContext(2, frames, sampleRate);
+    const mixed = await cancellable(signal, player.mix(offline));
+    throwIfCancelled(signal);
+    await checkReferences(store, { avatars: [], recordings: refs.recordings });
+    const blob = encodeAudioBufferWav(mixed);
+    onProgress?.(1);
+    return { blob, mimeType: 'audio/wav', durationSec: player.timeline.duration };
+  } finally {
+    player?.destroy();
+  }
 }
 
 async function loadForExport(options: LoadOptions & { signal: AbortSignal }): Promise<Player> {

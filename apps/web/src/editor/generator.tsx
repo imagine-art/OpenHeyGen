@@ -1,6 +1,6 @@
 /** Runs generation and export. Lives in the studio, not the window, so closing the window does not stop paid work. */
 import { ProviderError, type Progress } from '@openheygen/contracts';
-import { generateScene, renderProject, usesMotion, type ExportFormat } from '@openheygen/studio-core';
+import { generateScene, renderAudioProject, renderProject, usesMotion, type ExportFormat } from '@openheygen/studio-core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { storeVideo } from '../pages/videos/file.ts';
 import { fileName } from '../pages/common/format.ts';
@@ -13,22 +13,25 @@ import { oldJobs, settleOldJob } from './old-jobs.ts';
 
 export interface Exported { blob: Blob; name: string; durationSec: number; saved: boolean }
 export type ExportState = { kind: 'idle' } | { kind: 'running'; fraction: number } | { kind: 'done'; video: Exported; project: Editor['project'] } | { kind: 'failed'; message: string };
+export interface AudioFile { blob: Blob; name: string; durationSec: number }
+export type AudioExportState = { kind: 'idle' } | { kind: 'running'; fraction: number } | { kind: 'done'; audio: AudioFile; project: Editor['project'] } | { kind: 'failed'; message: string };
 export interface Generator {
-  active: ReadonlySet<string>; rows: ReadonlyMap<string, RowStatus>; generating: boolean; exporting: ExportState; busy: boolean;
+  active: ReadonlySet<string>; rows: ReadonlyMap<string, RowStatus>; generating: boolean; exporting: ExportState; audioExport: AudioExportState; busy: boolean;
   /** Short progress for the button in the top bar, or null when nothing is running. */
   label: string | null;
   /** fresh makes finished scenes again, and pays again. */
   /** resend goes ahead with work that may already have been sent and charged. */
-  run(plans: ScenePlan[], how?: { fresh?: boolean; resend?: boolean }): Promise<void>; exportVideo(format?: ExportFormat): Promise<void>; cancel(): void;
+  run(plans: ScenePlan[], how?: { fresh?: boolean; resend?: boolean }): Promise<void>; exportVideo(format?: ExportFormat): Promise<void>; exportAudio(): Promise<void>; cancel(): void;
 }
 
 export function useGenerator(ed: Editor): Generator {
   const { store } = useApp(); const { state, face, resolution } = ed;
   const [rows, setRows] = useState<ReadonlyMap<string, RowStatus>>(() => new Map([...oldJobs(state.getSnapshot().project)].map(([id, message]) => [id, { kind: 'failed', message, unconfirmed: true }]))); const [generating, setGenerating] = useState(false);
   const [exporting, setExporting] = useState<ExportState>({ kind: 'idle' });
+  const [audioExport, setAudioExport] = useState<AudioExportState>({ kind: 'idle' });
   const [active, setActive] = useState<Set<string>>(()=>new Set());
   const job = useRef<AbortController | null>(null);
-  const busy = generating || exporting.kind === 'running';
+  const busy = generating || exporting.kind === 'running' || audioExport.kind === 'running';
   useEffect(() => () => job.current?.abort(), []);
   useEffect(() => {
     if (!busy) return;
@@ -74,10 +77,23 @@ export function useGenerator(ed: Editor): Generator {
     } catch (e) { setExporting(signal.aborted ? { kind: 'idle' } : { kind: 'failed', message: messageOf(e) }); }
     finally { job.current = null; }
   };
+  const exportAudio = async () => {
+    if (busy || job.current) return;
+    const { signal } = job.current = new AbortController();
+    const { project } = state.getSnapshot();
+    setAudioExport({ kind: 'running', fraction: 0 });
+    try {
+      const { blob, durationSec } = await renderAudioProject({ store, project, signal,
+        onProgress: (fraction) => { if (!signal.aborted) setAudioExport({ kind: 'running', fraction }); } });
+      setAudioExport({ kind: 'done', project, audio: { blob, durationSec, name: fileName(project.title, 'wav') } });
+    } catch (e) {
+      setAudioExport(signal.aborted ? { kind: 'idle' } : { kind: 'failed', message: messageOf(e) });
+    } finally { job.current = null; }
+  };
   const cancel = useCallback(() => job.current?.abort(), []);
 
   const progress = [...rows].filter(([id])=>active.has(id)).map(([,status])=>status);
   const settled = progress.filter((r) => r.kind !== 'waiting' && r.kind !== 'running').length;
-  const label = generating ? `Scene ${Math.min(settled + 1, active.size)} of ${active.size}` : exporting.kind === 'running' ? `Exporting ${Math.round(exporting.fraction * 100)}%` : null;
-  return { active, rows, generating, exporting, busy, label, run, exportVideo, cancel };
+  const label = generating ? `Scene ${Math.min(settled + 1, active.size)} of ${active.size}` : exporting.kind === 'running' ? `Exporting ${Math.round(exporting.fraction * 100)}%` : audioExport.kind === 'running' ? `Mixing WAV ${Math.round(audioExport.fraction * 100)}%` : null;
+  return { active, rows, generating, exporting, audioExport, busy, label, run, exportVideo, exportAudio, cancel };
 }

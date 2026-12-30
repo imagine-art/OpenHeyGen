@@ -1,6 +1,6 @@
 /** Shows what will be made, by whom and for how much, before anything is sent. */
 import { FRAME_SIZE, type ProviderManifest } from '@openheygen/contracts';
-import { canExport, EXPORT_TAB_HINT, isSilentScene, isTakeCurrent, exportFormats, type ExportFormat } from '@openheygen/studio-core';
+import { audioRenderProblems, canExport, EXPORT_TAB_HINT, isSilentScene, isTakeCurrent, exportFormats, type ExportFormat } from '@openheygen/studio-core';
 import { Button, Chip, Modal, Notice, ProgressBar, Segmented } from '@openheygen/ui-theme';
 import { Check, Download, RotateCcw, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -20,12 +20,12 @@ export function GenerateModal({ open, onClose, generator }: { open: boolean; onC
   return <Modal title="Render and export" open={open} onClose={onClose} width={640}><Content generator={generator} onClose={onClose} /></Modal>;
 }
 
-function usePlans(): { plans: ScenePlan[] | null; exportable: boolean; error: string | null } {
-  const { project, avatars, assets, resolution, face, voiceFor } = useEditor(); const { settings } = useApp();
+function usePlans(): { plans: ScenePlan[] | null; exportable: boolean; audioExportable: boolean; audioProblems: string[]; error: string | null } {
+  const { project, avatars, assets, resolution, face, voiceFor } = useEditor(); const { settings, store } = useApp();
   const team = useTeam();
   // Never offer the previous version's Generate or Export buttons while checking edited inputs.
   const version = useMemo(()=>({}),[project, avatars, assets, resolution, settings, face?.adapter, team]);
-  const [result, setResult] = useState<{ version: object; plans: ScenePlan[] | null; exportable: boolean; error: string | null }>();
+  const [result, setResult] = useState<{ version: object; plans: ScenePlan[] | null; exportable: boolean; audioExportable: boolean; audioProblems: string[]; error: string | null }>();
   useEffect(() => {
     if (!assets) return;
     let live = true;
@@ -33,19 +33,39 @@ function usePlans(): { plans: ScenePlan[] | null; exportable: boolean; error: st
     Promise.all([
       planScenes({ project, avatars, assets, inventory, resolution, face, voiceFor }),
       Promise.all(project.scenes.map(scene => isSilentScene(scene) || isTakeCurrent(scene))),
-      checkPresenters(project, brandRule(team, project.id), avatars, inventory),
+      audioRenderProblems(project, store),
+      // Presenter validation is relevant to video, not to the soundtrack.
+      checkPresenters(project, brandRule(team, project.id), avatars, inventory).then(() => true, () => false),
     ])
-      .then(([plans, current]) => { if (live) setResult({ version, plans, exportable: current.every(Boolean) && plans.every(p=>!p.repair && !stopsExport(p.problems)), error: null }); }, (e: unknown) => { if (live) setResult({ version, plans: null, exportable: false, error: messageOf(e) }); });
+      .then(([plans, current, audioProblems, presentersReady]) => {
+        if (live) setResult({
+          version,
+          plans,
+          exportable: presentersReady && current.every(Boolean) && plans.every(p=>!p.repair && !stopsExport(p.problems)),
+          audioExportable: audioProblems.length === 0,
+          audioProblems,
+          error: null,
+        });
+      }, (e: unknown) => {
+        if (live) setResult({
+          version,
+          plans: null,
+          exportable: false,
+          audioExportable: false,
+          audioProblems: [],
+          error: messageOf(e),
+        });
+      });
     return () => { live = false; };
     // voiceFor and face are new on every render. The settings they come from are not.
   }, [version]);
-  return result?.version === version ? result : { plans: null, exportable:false, error:null };
+  return result?.version === version ? result : { plans: null, exportable: false, audioExportable: false, audioProblems: [], error: null };
 }
 
 function Content({ generator, onClose }: { generator: Generator; onClose: () => void }) {
-  const { face, resolution, fix, project, openTool } = useEditor(); const app = useApp(); const { updateSettings } = app; const { plans, exportable, error } = usePlans();
+  const { face, resolution, fix, project, openTool } = useEditor(); const app = useApp(); const { updateSettings } = app; const { plans, exportable, audioExportable, audioProblems, error } = usePlans();
   const issue = policyIssue(project,brandRule(useTeam(),project.id));
-  const { rows, generating, exporting } = generator;
+  const { rows, generating, exporting, audioExport } = generator;
   const needed = plans?.filter((p) => p.state === 'needed') ?? []; const blocked = plans?.filter((p) => p.state === 'blocked') ?? [];
   const usesFace = needed.some(p => p.scene.avatarId);
   const licences = useLicences([needed.find(p => p.voice)?.voice ?? null, usesFace ? face : null]);
@@ -57,7 +77,13 @@ function Content({ generator, onClose }: { generator: Generator; onClose: () => 
   }, [plans, face?.adapter]);
   // An export already under way stays visible whatever the scenes look like now.
   const showExport = !generating && (exportable || exporting.kind === 'running' || exporting.kind === 'failed');
-  const exports = <>{showExport ? <ExportBox generator={generator} ready={exportable} outdated={needed.length > 0} /> : null}{exporting.kind === 'done' ? <Exported generator={generator} /> : null}</>;
+  const showAudioExport = !generating && !error;
+  const exports = <>
+    {showExport ? <ExportBox generator={generator} ready={exportable} outdated={needed.length > 0} /> : null}
+    {showAudioExport ? <AudioExportBox generator={generator} ready={audioExportable} problems={audioProblems} /> : null}
+    {exporting.kind === 'done' ? <Exported generator={generator} /> : null}
+    {audioExport.kind === 'done' && audioExport.project === project ? <AudioExported audio={audioExport.audio} /> : null}
+  </>;
   if (issue && !generator.busy) return <>
     <Notice tone="danger">{issue}</Notice>
     <Button onClick={()=>{onClose();openTool('brand');}}>Review team rules</Button>
@@ -119,13 +145,21 @@ function ExportBox({ generator, ready, outdated }: { generator: Generator; ready
       {formats.length>1 ? <Segmented label="Video file type" value={format ?? formats[0]!} onChange={choose}
         options={formats.map(f=>({value:f,label:f==='mp4'?'MP4':'WebM'}))}/> : <b>{format==='mp4'?'MP4':'WebM'}</b>}
     </div>}
-    {exporting.kind === 'running' ? <Button onClick={generator.cancel}>Cancel</Button> : !ready ? null : <Button variant={outdated ? 'default' : 'primary'} onClick={() => void generator.exportVideo(format)}>Export video</Button>}
+    {exporting.kind === 'running' ? <Button onClick={generator.cancel}>Cancel</Button> : !ready ? null : <Button disabled={generator.busy} variant={outdated ? 'default' : 'primary'} onClick={() => void generator.exportVideo(format)}>Export video</Button>}
     {ready && exporting.kind !== 'running' ? <AiLabelSwitch /> : null}
     {ready && format && exporting.kind !== 'running' && <RunnerFile format={format}/>}
     {exporting.kind === 'running' ? <ProgressBar value={exporting.fraction} label="Export progress" /> : null}
     {exporting.kind === 'failed' ? <Notice tone="danger">{exporting.message}</Notice> : null}
   </section>;
 }
+
+function AudioExported({ audio }: { audio: { blob: Blob; name: string; durationSec: number } }) {
+  return <Notice icon={<Check size={17} />}><div className="ed-grow"><b>WAV soundtrack ready</b>
+    <p className="small muted">{clock(audio.durationSec)} · {audio.name} · 48 kHz stereo PCM</p>
+    <Button onClick={() => download(audio.blob, audio.name)}><Download size={14} />Download WAV</Button>
+  </div></Notice>;
+}
+
 function RunnerFile({ format }: {format: ExportFormat}) {
   const {project}=useEditor(), {store}=useApp(), task=useTask();
   const save=()=>task.run(async ({signal})=>{
@@ -142,6 +176,28 @@ function RunnerFile({ format }: {format: ExportFormat}) {
     <code style={{overflowWrap:'anywhere'}}>npm run render -- video.render.json result.{format}</code>
     {task.error && <Notice tone="danger">{task.error}</Notice>}
   </details>;
+}
+
+function AudioExportBox({ generator, ready, problems }: { generator: Generator; ready: boolean; problems: string[] }) {
+  const { timeline } = useEditor();
+  const { audioExport } = generator;
+
+  return <section className="ed-export">
+    <div className="ed-grow">
+      <b>{audioExport.kind === 'running' ? 'Exporting soundtrack' : ready ? 'Ready to export soundtrack' : 'Soundtrack not ready'}</b>
+      <p className="small muted">Audio length {clock(timeline.duration)}. Export as 48 kHz stereo PCM WAV.</p>
+    </div>
+
+    {!ready ? problems.map((problem, index) => <Notice key={index} tone="warn">{problem}</Notice>) : null}
+
+    {audioExport.kind === 'running'
+      ? <><ProgressBar value={audioExport.fraction} label="WAV export progress" /><Button onClick={generator.cancel}>Cancel WAV export</Button></>
+      : ready
+        ? <Button disabled={generator.busy} onClick={() => void generator.exportAudio()}>Export soundtrack (WAV)</Button>
+        : null}
+
+    {audioExport.kind === 'failed' ? <Notice tone="danger">{audioExport.message}</Notice> : null}
+  </section>;
 }
 
 function Exported({ generator: { exporting } }: { generator: Generator }) {
