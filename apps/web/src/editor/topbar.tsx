@@ -1,7 +1,7 @@
 import type { Aspect } from '@openheygen/contracts';
 import { buildSrt, scriptTrack } from '@openheygen/studio-core';
 import { Button, IconButton, Modal, Notice } from '@openheygen/ui-theme';
-import { Captions, Check, CircleHelp, CloudAlert, CloudCheck, CloudUpload, Clapperboard, Copy, FileDown, Image, Languages, Menu, MessageSquare, PanelLeft, Pencil, Redo2, Smartphone, Search, Trash2, Undo2, UserRoundPlus } from 'lucide-react';
+import { Captions, Check, CircleHelp, CloudAlert, CloudCheck, CloudUpload, Clapperboard, Copy, FileDown, FileSpreadsheet, Image, Languages, Menu, MessageSquare, PanelLeft, Pencil, Redo2, Smartphone, Search, Trash2, Undo2, UserRoundPlus } from 'lucide-react';
 import { lazy, Suspense, useCallback, useState } from 'react';
 import { CoverPicker } from './cover-picker.tsx';
 import { download, fileName } from '../pages/common/format.ts';
@@ -21,6 +21,7 @@ import { ShareDialog } from './share.tsx';
 import type { SaveStatus } from './state.ts';
 
 const Timeline = lazy(() => import('./freecut-adapter.tsx'));
+const ScriptSheet = lazy(() => import('./script-sheet/dialog.tsx'));
 
 const SAVED: Record<SaveStatus, { text: string; icon: typeof CloudCheck }> = {
   saved: { text: 'Saved', icon: CloudCheck }, unsaved: { text: 'Saving', icon: CloudUpload }, saving: { text: 'Saving', icon: CloudUpload }, failed: { text: 'Not saved', icon: CloudAlert },
@@ -41,6 +42,7 @@ export function TopBar({ generator, onGenerate }: { generator: Generator; onGene
   const { state, snap, project, player, sceneIndex, live, problems, openTool } = useEditor(); const { store, toast } = useApp(); const kits = useCollection('brandKits');
   const [cover, setCover] = useState<{ index: number; time: number } | null>(null);
   const [cutting, setCutting] = useState(false);
+  const [sheet, setSheet] = useState(false);
   const closeCut = useCallback(() => setCutting(false), []);
   const openCut = () => {
     if (generator.busy) return toast('Finish the current video before opening the timeline.');
@@ -93,6 +95,7 @@ export function TopBar({ generator, onGenerate }: { generator: Generator; onGene
       <MenuItem icon={<Languages size={15} />} onClick={then(() => leave(`translate?project=${encodeURIComponent(project.id)}`))}>Make a translated copy</MenuItem>
       <MenuItem icon={<Captions size={15} />} onClick={then(()=>captions())}>Export captions (SRT)</MenuItem>
       <MenuItem icon={<Captions size={15} />} onClick={then(()=>captions(true))}>Export WebVTT (.vtt)</MenuItem>
+      <MenuItem icon={<FileSpreadsheet size={15} />} onClick={then(() => { player.pause(); setSheet(true); })}>Script review sheet</MenuItem>
       <MenuItem icon={<Image size={15} />} onClick={then(() => {
         player.pause();
         setCover({ index: sceneIndex, time: player.getSnapshot().time });
@@ -121,6 +124,9 @@ export function TopBar({ generator, onGenerate }: { generator: Generator; onGene
     {find.dialog}
     <Modal title="Choose cover image" width={680} open={cover !== null} onClose={() => setCover(null)}>
       {cover && <CoverPicker project={project} initial={cover} />}
+    </Modal>
+    <Modal title="Script review sheet" width={760} open={sheet} onClose={() => setSheet(false)}>
+      <Suspense fallback={<span role="status">Opening…</span>}><ScriptSheet onClose={() => setSheet(false)} /></Suspense>
     </Modal>
     <ShareDialog open={sharing} onClose={() => setSharing(false)} />
     <Modal title="Move this project to the trash?" open={deleting} onClose={() => setDeleting(false)}>
