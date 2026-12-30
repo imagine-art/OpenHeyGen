@@ -4,7 +4,7 @@
 
 ## Translate an editable project
 
-1. Choose **Select an existing project**, then select the source and target languages. Enable **Include on-screen text** if the project has text layers you want to translate.
+1. Choose **Select an existing project**, then select the source and target languages. Search the list, or type a language that is not on it. Enable **Include on-screen text** if the project has text layers you want to translate.
 2. Under **Advanced Settings**, decide whether to keep music and show translated captions. If you replace the transcript, use one paragraph per scene with a blank line between paragraphs.
 3. With a translation source, select **Translate** and review any provider prompt. For manual translation, choose **Enter translations** or **Start** if no source is connected.
 4. Check each language alongside the original. Choose a suitable voice and select **Create translated copy**. The source project stays intact.

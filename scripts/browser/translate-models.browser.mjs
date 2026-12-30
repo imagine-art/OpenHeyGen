@@ -13,6 +13,12 @@ async function source(page) {
   await expect(button(page,'Automatic transcription')).toBeVisible();
 }
 
+const speaks = async (page, language) => {
+  await button(page,'Source video language: Auto-detect').click();
+  await page.getByRole('radio',{name:language,exact:true}).check();
+  await page.keyboard.press('Escape');
+};
+
 test('Whisper Tiny detects English, shows word offsets, cancels and runs again offline',async({page})=>{
   await source(page);
   page.on('dialog',d=>d.accept());
@@ -40,7 +46,7 @@ test('Whisper Tiny detects English, shows word offsets, cancels and runs again o
   });
   expect(sizes.reduce((n,v)=>n+v,0)).toBe(43613734);
   await page.route('https://**',r=>r.abort());
-  await page.getByLabel('Source video language').selectOption('English');
+  await speaks(page,'English');
   await page.getByLabel('Cue 1 text').fill('Checking the offline pass');
   await button(page,'Automatic transcription').click();
   await finish();
@@ -55,7 +61,7 @@ test('Whisper Tiny detects English, shows word offsets, cancels and runs again o
 
 test('OPUS translates unlocked English lines locally, keeps glossary terms and reopens edited language drafts',async({page})=>{
   await source(page);
-  await page.getByLabel('Source video language').selectOption('English');
+  await speaks(page,'English');
   await button(page,'Translate to: Choose languages').click();
   await page.getByRole('checkbox',{name:'Spanish',exact:true}).check();
   await page.keyboard.press('Escape');

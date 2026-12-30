@@ -11,13 +11,13 @@ import { App } from '../../shell/app.tsx';
 import { setUpBrowser } from '../../test/browser.ts';
 import { draftProject } from '../common/projects.ts';
 
-const requests=vi.hoisted(()=>[] as string[]); const spoken = vi.hoisted(() => [] as string[]);
+const requests=vi.hoisted(()=>[] as string[]); const spokenIn=vi.hoisted(()=>[] as (string|undefined)[]); const spoken = vi.hoisted(() => [] as string[]);
 vi.mock('@openheygen/providers', async (load) => {
   const real = await load<typeof import('@openheygen/providers')>();
   const cloud: ProviderAdapter = {
     manifest: { id: 'cloud', name: 'Cloud', tagline: 'Test source.', location: 'remote', stages: ['translate'], worksInBrowser: true, dataSent: 'Everything.', credentials: [{ key: 'apiKey', label: 'API key', secret: true, required: true }] },
     check: async () => ({ ok: true, message: 'Works.' }),
-    translate: { translate: async ({ texts, targetLanguage }) => { requests.push(targetLanguage); if (targetLanguage === 'Thai' && requests.filter(l=>l==='Thai').length===1) throw new Error('Thai is not possible.'); return { texts: texts.map((t) => `${targetLanguage}: ${t}`) }; } },
+    translate: { translate: async ({ texts, sourceLanguage, targetLanguage }) => { requests.push(targetLanguage); spokenIn.push(sourceLanguage); if (targetLanguage === 'Thai' && requests.filter(l=>l==='Thai').length===1) throw new Error('Thai is not possible.'); return { texts: texts.map((t) => `${targetLanguage}: ${t}`) }; } },
   };
   const talk: ProviderAdapter = {
     manifest: { ...cloud.manifest, id: 'talk', name: 'Talk', stages: ['voice'], dataSent: 'The sample text.' }, check: cloud.check,
@@ -31,7 +31,7 @@ vi.mock('@openheygen/providers', async (load) => {
 });
 
 let store: StudioStore; let root: Root; let n = 0;
-beforeEach(async () => { requests.length=0; setUpBrowser(); localStorage.clear(); sessionStorage.clear(); document.body.innerHTML = '<div id="root"></div>'; store = await openStore(`library-pages-${n++}`); });
+beforeEach(async () => { requests.length=0; spokenIn.length=0; setUpBrowser(); localStorage.clear(); sessionStorage.clear(); document.body.innerHTML = '<div id="root"></div>'; store = await openStore(`library-pages-${n++}`); });
 afterEach(async () => { await act(async () => root.unmount()); });
 async function open(path: string): Promise<void> { location.hash = `#/${path}`; root = createRoot(document.getElementById('root')!); await act(async () => root.render(<AppProvider store={store}><App /></AppProvider>)); }
 async function until<T>(what: string, find: () => T | null | undefined | false | Promise<T | null | undefined | false>): Promise<T> {
@@ -173,6 +173,23 @@ const chooseTargets = async (...targets:string[]) => {
   }
 };
 const translationField = (index=0) => until('translation field',()=>document.querySelector<HTMLTextAreaElement>('#translation-line-'+index));
+
+test('a source language that is not in the list can be typed, and reaches the translation source',async()=>{
+  localStorage.setItem('ov.settings', JSON.stringify({sources:{translate:'cloud'}}));
+  sessionStorage.setItem('ov.keys.cloud','{"apiKey":"k"}');
+  vi.spyOn(window,'confirm').mockReturnValue(true);
+  const p=await add('Benvinguts');
+  await open('translate?project='+p.id);
+  await chooseTargets('Dutch');
+  await press('Source video language: Auto-detect');
+  await type(await until('the search',()=>document.querySelector<HTMLInputElement>('.tr-langs input[type=search]')),'  Catalan ');
+  await press('Use "Catalan"');
+  await focused('Source video language: Catalan');
+  await press('Translate 1 scene');
+  await translationField();
+  expect(spokenIn).toEqual(['Catalan']);
+  expect((await named('button','Source video language: Catalan') as HTMLButtonElement).disabled).toBe(true);
+});
 
 test('retry translates only the failed language and keeps reviewer edits after a settings visit',async()=>{
   localStorage.setItem('ov.settings', JSON.stringify({sources:{translate:'cloud'}}));

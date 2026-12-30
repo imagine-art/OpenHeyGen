@@ -3,6 +3,7 @@ import type { SpeechPart, SpeechReply } from './transcribe.ts';
 import { configureWorker } from './transcribe-model.ts';
 
 import { speechModel as model } from './language-models.ts';
+import { speechLanguage } from './languages.ts';
 
 const send = (data: SpeechReply) => self.postMessage(data);
 configureWorker(model, progress=>send({progress}));
@@ -12,12 +13,13 @@ self.onmessage = async ({ data: {audio, language} }: MessageEvent<{audio:Float32
     const infer = await pipeline('automatic-speech-recognition', model.id, {
       revision: model.revision, device: 'wasm', dtype: 'q8',
     });
-    let spoken = language.split(' (')[0]!.toLowerCase();
+    const config = infer.model.generation_config as unknown as {decoder_start_token_id:number;lang_to_id:Record<string,number>};
+    let spoken = speechLanguage(language, Object.keys(config.lang_to_id).map(token=>token.slice(2,-2)));
     if (!spoken) {
+      // No language was chosen, or Whisper does not know the one that was typed.
       // Transformers.js otherwise assumes English. Ask Whisper for the language
       // after the start token, using only the opening 30 seconds.
       send({progress:'Detecting language…'});
-      const config = infer.model.generation_config as unknown as {decoder_start_token_id:number;lang_to_id:Record<string,number>};
       const { input_features } = await infer.processor(audio.subarray(0, 30*16000));
       const decoder_input_ids = new Tensor('int64',[BigInt(config.decoder_start_token_id)],[1,1]);
       const { logits } = await infer.model({input_features,decoder_input_ids});

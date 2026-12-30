@@ -4,7 +4,7 @@ import { useLinger } from '../../shell/use-linger.ts';
 
 const EDGE = 8;
 /** A button with a small panel under it. The browser's own popover layer handles Escape, outside clicks and clipping. */
-export function Pop({ label, trigger, className = 'btn', width = 240, end, children }: { label: string; trigger: ReactNode; className?: string; width?: number; /** Lines up with the right side of the button. */ end?: boolean; children: (close: () => void) => ReactNode }) {
+export function Pop({ label, trigger, className = 'btn', width = 240, end, disabled, children }: { label: string; trigger: ReactNode; className?: string; width?: number; /** Lines up with the right side of the button. */ end?: boolean; disabled?: boolean; children: (close: () => void) => ReactNode }) {
   const id = useId(); const button = useRef<HTMLButtonElement>(null); const panel = useRef<HTMLDivElement>(null); const [open, setOpen] = useState(false); const filled = useLinger(open);
   const place = () => {
     const b = button.current?.getBoundingClientRect(); const p = panel.current;
@@ -15,7 +15,7 @@ export function Pop({ label, trigger, className = 'btn', width = 240, end, child
   };
   useAnchored(open, button, panel);
   return <>
-    <button ref={button} type="button" className={className} aria-label={label} aria-haspopup="dialog" aria-expanded={open} popoverTarget={id}>{trigger}</button>
+    <button ref={button} type="button" disabled={disabled} className={className} aria-label={label} aria-haspopup="dialog" aria-expanded={open} popoverTarget={id}>{trigger}</button>
     <div ref={panel} id={id} popover="auto" className="pg-menu pg-pop" style={{ width }} role="dialog" aria-label={label} onBeforeToggle={(e) => { if (e.newState === 'open') setOpen(true); }}
       onToggle={(e) => { if (e.newState === 'closed') setOpen(false); else { place(); panel.current?.querySelector<HTMLElement>('input, button:not(:disabled), select')?.focus({ preventScroll: true }); } }}>{filled ? children(() => { panel.current?.hidePopover(); button.current?.focus(); }) : null}</div>
   </>;

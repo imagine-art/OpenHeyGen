@@ -13,11 +13,10 @@ import { SceneThumb } from './common/scene-thumb.tsx';
 import { DataNote, SetupNotice } from './common/sources.tsx';
 import { Loading, SearchBox } from './common/ui.tsx';
 import { progressText, useTask } from './common/use-task.ts';
-import { LANGUAGES } from './common/languages.ts';
 import { readDocument } from './common/draft-text.ts';
 import { canTranslateHere, translateText, localMessage } from './translate/text.ts';
 import { EditBar, OpenEdit, useEdits } from '../modules/common/edits.tsx';
-import { LanguagePicker } from './translate/language-picker.tsx';
+import { LanguagePicker, SourcePicker } from './translate/language-picker.tsx';
 import { useTabDraft } from './common/tab-draft.ts';
 import { translationLines } from './translate/copy.ts';
 import { Review, type Result } from './translate/review.tsx';
@@ -178,18 +177,7 @@ function Translator({
       >
         <div>
           Source video language
-          <select
-            aria-label="Source video language"
-            className="tr-field"
-            value={original}
-            disabled={!!results.length}
-            onChange={(e) => selectLanguages({ original: e.target.value })}
-          >
-            <option value="">Auto-detect</option>
-            {LANGUAGES.map((l) => (
-              <option key={l}>{l}</option>
-            ))}
-          </select>
+          <SourcePicker value={original} disabled={!!results.length} onChange={(original) => selectLanguages({ original })} />
         </div>
         <ArrowRight size={18} aria-hidden="true" />
         <div>
