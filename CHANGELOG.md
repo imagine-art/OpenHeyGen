@@ -4,6 +4,10 @@
 
 [Changes since 1.0.0](https://github.com/imagine-art/OpenHeyGen/compare/v1.0.0...main)
 
+### Fixes
+
+- Paid fal videos, lip syncs, face swaps and portraits survive a dropped connection or a reload. Send the same request again to collect the result without a second charge.
+
 ### New presenters and pictures
 
 - **Try an example video** now opens a photo presenter who speaks, in place of the drawn postcard. We made it with ImagineArt; [the record](docs/showcase-video.json) has the prompts.

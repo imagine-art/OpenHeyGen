@@ -175,3 +175,22 @@ test('portrait edits and silent reference shots use the documented SDK input and
   await assert.rejects(runMedia({...data,kind:'cinematic',rights:true,duration:12},client),/duration/)
   assert.deepEqual(await modules.media.run({action:'availability'},{}),{configured:false})
 })
+
+test('a job fal could not finish is reported as failed, while a passing fault stays an error', async () => {
+  let status = 422
+  const client = { queue: {
+    status: async () => ({ status: 'COMPLETED' }),
+    result: async () => { throw Object.assign(Error('Unprocessable'), { status }) },
+  } }
+  const job = { kind: 'film', action: 'status', requestId: 'sample' }
+  assert.deepEqual(await runMedia(job, client), { status: 'FAILED' })
+  for (status of [401, 404, 429, 500, 503]) await assert.rejects(runMedia(job, client), /Unprocessable/)
+})
+
+test('a submission that may have reached fal is never reported as refused', async () => {
+  let status
+  const client = { queue: { submit: async () => { throw Object.assign(Error('Not sent'), { status }) } } }
+  const job = { kind: 'film', action: 'submit', confirmed: true, prompt: 'A bird', ratio: '16:9' }
+  for (status of [401, 403, 422, 429]) await assert.rejects(runMedia(job, client), /Not sent/)
+  for (status of [undefined, 408, 500, 504]) assert.equal((await runMedia(job, client)).requestId, undefined)
+})

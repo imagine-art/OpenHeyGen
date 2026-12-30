@@ -31,8 +31,10 @@ export async function remoteLook(image: string, prompt: string, signal: AbortSig
   const result = await runMedia('portrait', { source:image, prompt, rights:true }, signal, progress, beforeUpload);
   progress('Downloading portrait…');
   const response = await fetch(result.url,{credentials:'omit',signal});
-  if (!response.ok) throw Error('Could not download the portrait. Check your provider history before retrying.');
-  return response.blob();
+  if (!response.ok) throw Error('Could not download the portrait. Try again to collect it without paying twice.');
+  const blob = await response.blob();
+  result.done();
+  return blob;
 }
 
 export async function motionClip(photo: Blob, prompt:string, ratio:string, duration:number, signal:AbortSignal, progress:(status:string)=>void, beforeUpload?:()=>Promise<void>) {
@@ -40,9 +42,10 @@ export async function motionClip(photo: Blob, prompt:string, ratio:string, durat
   const result = await runMedia('cinematic', { source:await dataUrl(photo), prompt, ratio, duration, rights:true },signal,progress,beforeUpload);
   progress('Downloading video…');
   const response = await fetch(result.url, {credentials:'omit',signal});
-  if (!response.ok) throw Error('Could not download the shot. Check your provider history before trying again.');
+  if (!response.ok) throw Error('Could not download the shot. Try again to collect it without paying twice.');
   const blob = await response.blob();
   signal.throwIfAborted();
   await inspect(blob, 'Camera shot');
+  result.done();
   return blob;
 }

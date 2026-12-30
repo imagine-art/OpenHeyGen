@@ -51,6 +51,8 @@ Open **Generate** in Studio and choose **Fix** beside the affected scene.
 
 **Check the provider's job history before sending again.** A lost connection or cancellation can leave a billable job running. For a tracked scene, reopen the project and choose **Generate**. Studio can collect an existing job when the provider supports it and a job ID was saved. **Send again** can create another charge. Check image runner requests in your provider account before retrying.
 
+Paid video, lip sync, face swap and portrait jobs sent to fal through your computer are remembered in this browser until the file arrives. After a reload or a failed download, connect the runner again and send the same files, description and settings. Studio offers to collect the earlier result without a new charge. It keeps the job number, the time and a digest of the request, never your files or description.
+
 If a key works in **Test connection** but generation fails, check the account's credit, model access and allowed sites. For a compatible server, confirm the address, allowed browser origin and supported model names in [provider settings](provider-keys.md#provider-settings-and-data).
 
 ## Export stopped or MP4 is unavailable

@@ -134,8 +134,12 @@ export async function runMedia(request, client) {
   if (action === 'submit') {
     if (request.confirmed !== true) throw Error('Confirm provider charges before sending.')
     const input = buildInput(request)
-    const { request_id } = await client.queue.submit(endpoint, { input })
-    return { requestId: request_id }
+    // Only a refusal proves nothing was started. After any other fault fal may have the job,
+    // so reply without a number and the studio asks for the queue to be checked first.
+    const job = await client.queue.submit(endpoint, { input }).catch(error => {
+      if (error?.status >= 400 && error.status < 500 && error.status !== 408) throw error
+    })
+    return { requestId: job?.request_id }
   }
   if (!/^[a-z0-9_-]{1,128}$/i.test(requestId || '')) throw Error('Invalid request ID.')
   const params = { requestId }
@@ -146,7 +150,12 @@ export async function runMedia(request, client) {
   if (action !== 'status') throw Error('Unknown media action.')
   const { status } = await client.queue.status(endpoint, params)
   if (status !== 'COMPLETED') return { status }
-  const { data } = await client.queue.result(endpoint, params)
+  // A finished job with 422 has no result to wait for. Other errors can pass, so the studio keeps its job number.
+  const reply = await client.queue.result(endpoint, params).catch(error => {
+    if (error?.status !== 422) throw error
+  })
+  if (!reply) return { status: 'FAILED' }
+  const { data } = reply
   const output = {
     train: data.diffusers_lora_file,
     mesh: data.model_mesh,
