@@ -161,9 +161,18 @@ export function createContext(id, sourceEnv, job, progress) {
         await git('init','--quiet')
         await git('remote','add','origin','https://github.com/'+repo+'.git')
         if (selected) {
-          // Fetch only the tree, then let Git get the exact files used by this runner.
+          // Fetch only the tree, then the exact files used by this runner in one request.
+          // Without that request checkout gets each file on its own. The file cache in Git
+          // for Windows can hide files that arrive during a command, which made setup fail there.
           await git('config','remote.origin.promisor','true')
+          await git('config','core.fscache','false')
           await git('fetch','--quiet','--depth=1','--no-tags','--filter=blob:none','origin',ref)
+          const blobs = new Set()
+          await exec('git',['ls-tree','-r',ref,'--',...selected],{cwd:temporary, onLine(line) {
+            const id = /^\d+ blob ([a-f0-9]{40})\t/.exec(line)?.[1]
+            if (id) blobs.add(id)
+          }})
+          if (blobs.size) await git('-c','fetch.negotiationAlgorithm=noop','fetch','--quiet','--no-tags','--filter=blob:none','origin',...blobs)
           await git('-c','core.autocrlf=false','checkout','--quiet',ref,'--',...selected)
         } else {
           await git('fetch','--quiet','--depth=1','--no-tags','origin',ref)
