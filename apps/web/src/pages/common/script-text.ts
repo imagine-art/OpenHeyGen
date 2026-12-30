@@ -11,6 +11,12 @@ const decodeEntities = (text: string) => text.replace(/&(#x[\da-f]+|#\d+|[a-z]+)
   return code <= 0x10ffff ? String.fromCodePoint(code) : all;
 });
 
+/** File.text() swaps unreadable bytes for placeholders without saying so, and they end up in captions and narration. */
+export async function readUtf8(file: Blob): Promise<string> {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()); }
+  catch { throw Error('Save this file with UTF-8 encoding and add it again, so all characters can be read.'); }
+}
+
 export function paragraphs(text: string): string[] {
   return text.replace(/\r\n?/g, '\n').split(/\n\s*\n/).map((p) => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
 }

@@ -1,6 +1,6 @@
 import Papa from 'papaparse';
 import type { SheetData } from 'read-excel-file/browser';
-import { paragraphs, titleFrom } from '../../pages/common/script-text.ts';
+import { paragraphs, titleFrom, readUtf8 } from '../../pages/common/script-text.ts';
 
 export const starterCSV = Papa.unparse([
   {
@@ -37,7 +37,11 @@ export function readSheet(text: string) {
 }
 
 export async function importSpreadsheet(file: File, signal: AbortSignal) {
-  if (/\.csv$/i.test(file.name)) return readSheet(await file.text());
+  if (/\.csv$/i.test(file.name)) {
+    const text = await readUtf8(file);
+    signal.throwIfAborted();
+    return readSheet(text);
+  }
   if (!/\.xlsx$/i.test(file.name)) throw Error('Choose a CSV or Excel (.xlsx) spreadsheet.');
   const [{ readSheet: firstSheet }, { unzipSync }] = await Promise.all([
     import('read-excel-file/browser'), import('fflate'),

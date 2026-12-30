@@ -7,7 +7,7 @@ import { useToolDraft } from '../../pages/common/tool-draft.ts';
 import { openNew } from '../../pages/common/projects.ts';
 import { SceneThumb } from '../../pages/common/scene-thumb.tsx';
 import { readDocument } from '../../pages/common/draft-text.ts';
-import { paragraphs, titleFrom } from '../../pages/common/script-text.ts';
+import { paragraphs, titleFrom, readUtf8 } from '../../pages/common/script-text.ts';
 import { download, plural } from '../../pages/common/format.ts';
 import { go } from '../../router.ts';
 import { importSpreadsheet, readSheet, sheetDrafts, starterCSV, type Sheet } from './spreadsheet.ts';
@@ -142,7 +142,7 @@ function ImportDrafts({ name, close, sample, background }: Props & { name: Input
       map(input);
     } else {
       const result = /\.ics$/i.test(file.name)
-        ? parseRows('Calendar', await file.text())
+        ? parseRows('Calendar', await readUtf8(file))
         : parseRows('Documents', await readDocument(file));
       signal.throwIfAborted();
       if (!result.length || result.length > 100) throw Error('Choose a file with 1 to 100 entries.');
