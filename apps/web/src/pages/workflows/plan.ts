@@ -91,9 +91,7 @@ export function savedPlans():Plan[] {
   }
   return plans;
 }
-export function workflowAssets() {
-  return savedPlans().flatMap(p=>Object.values(p.results).flatMap(r=>r.assetId?[r.assetId]:[]));
-}
+export { workflowAssets } from '../../lib/workflow-assets.ts';
 export function writePlan(plan:Plan):Plan {
   const saved=readPlan(plan.id);
   if ((saved?.serial??0)!==plan.serial) throw Error('Another tab changed this workflow. Open the saved version or save a copy.');

@@ -228,3 +228,138 @@ it('a caption edit during recording preparation keeps the finished audio take',(
   state.setTake('a',first,take('ready'));
   expect(current().project.scenes[0]).toMatchObject({script:'Corrected captions',take:{inputHash:'ready'}});
 });
+
+it('cleans up replaced or removed music, recordings, and image elements on close without loading all assets',async()=>{
+  // @ts-expect-error fake-indexeddb/auto has no exports typing
+  await import('fake-indexeddb/auto');
+  const { openStore } = await import('@openheygen/studio-core');
+  const db=await openStore('editor-cleanup-'+crypto.randomUUID());
+  const now=Date.now();
+  const music={id:'m-1',kind:'audio' as const,name:'old-music',blob:new Blob(['m']),createdAt:now};
+  const rec={id:'r-1',kind:'audio' as const,name:'old-rec',blob:new Blob(['r']),createdAt:now};
+  const img={id:'i-1',kind:'image' as const,name:'old-img',blob:new Blob(['i']),createdAt:now};
+  const shared={id:'s-1',kind:'image' as const,name:'shared-img',blob:new Blob(['s']),createdAt:now};
+  await Promise.all([music,rec,img,shared].map(a=>db.assets.put(a)));
+
+  const seeded:Project={
+    ...current().project,
+    music:{assetId:music.id,name:'old-music',volume:0.3},
+    scenes:[
+      {...current().project.scenes[0]!,audioAssetId:rec.id,elements:[
+        {id:'el-1',type:'image',assetId:img.id,name:'old',x:0,y:0,w:1,h:1,opacity:1,from:0,to:5},
+        {id:'el-shared',type:'image',assetId:shared.id,name:'shared',x:0,y:0,w:1,h:1,opacity:1,from:0,to:5},
+      ]},
+      {...current().project.scenes[1]!,elements:[
+        {id:'el-2',type:'image',assetId:shared.id,name:'shared-2',x:0,y:0,w:1,h:1,opacity:1,from:0,to:5},
+      ]},
+    ],
+  };
+  await db.projects.put(seeded);
+  const editor=await openProject(db,seeded.id);
+  expect(editor).not.toBeNull();
+  vi.stubGlobal('document',{addEventListener:()=>{},removeEventListener:()=>{},visibilityState:'visible'});
+  vi.stubGlobal('addEventListener',()=>{});
+  vi.stubGlobal('removeEventListener',()=>{});
+  const detach=editor!.attach();
+
+  const listSpy=vi.spyOn(db.assets,'list');
+  editor!.update(p=>({...p,music:null}));
+  editor!.updateScene('a',{audioAssetId:null});
+  editor!.removeElement('a','el-1');
+  editor!.removeElement('a','el-shared');
+  await editor!.flush();
+  detach();
+  vi.unstubAllGlobals();
+  await openProject(db,seeded.id);
+
+  expect(listSpy).not.toHaveBeenCalled();
+  expect(await db.assets.get(music.id)).toBeUndefined();
+  expect(await db.assets.get(rec.id)).toBeUndefined();
+  expect(await db.assets.get(img.id)).toBeUndefined();
+  expect(await db.assets.get(shared.id)).toBeDefined();
+});
+
+it('cleans up replaced music, recordings, and image elements while keeping replacements and shared assets',async()=>{
+  // @ts-expect-error fake-indexeddb/auto has no exports typing
+  await import('fake-indexeddb/auto');
+  const { openStore } = await import('@openheygen/studio-core');
+  const db=await openStore('editor-replace-'+crypto.randomUUID());
+  const now=Date.now();
+  const oldMusic={id:'m-old',kind:'audio' as const,name:'old-music',blob:new Blob(['m1']),createdAt:now};
+  const newMusic={id:'m-new',kind:'audio' as const,name:'new-music',blob:new Blob(['m2']),createdAt:now};
+  const oldRec={id:'r-old',kind:'audio' as const,name:'old-rec',blob:new Blob(['r1']),createdAt:now};
+  const newRec={id:'r-new',kind:'audio' as const,name:'new-rec',blob:new Blob(['r2']),createdAt:now};
+  const oldImg={id:'i-old',kind:'image' as const,name:'old-img',blob:new Blob(['i1']),createdAt:now};
+  const newImg={id:'i-new',kind:'image' as const,name:'new-img',blob:new Blob(['i2']),createdAt:now};
+  const shared={id:'s-keep',kind:'image' as const,name:'shared-img',blob:new Blob(['s']),createdAt:now};
+  await Promise.all([oldMusic,newMusic,oldRec,newRec,oldImg,newImg,shared].map(a=>db.assets.put(a)));
+
+  const seeded:Project={
+    ...current().project,
+    music:{assetId:oldMusic.id,name:'old-music',volume:0.3},
+    scenes:[
+      {...current().project.scenes[0]!,audioAssetId:oldRec.id,elements:[
+        {id:'el-1',type:'image',assetId:oldImg.id,name:'old',x:0,y:0,w:1,h:1,opacity:1,from:0,to:5},
+        {id:'el-shared',type:'image',assetId:shared.id,name:'shared',x:0,y:0,w:1,h:1,opacity:1,from:0,to:5},
+      ]},
+      {...current().project.scenes[1]!,elements:[
+        {id:'el-2',type:'image',assetId:shared.id,name:'shared-2',x:0,y:0,w:1,h:1,opacity:1,from:0,to:5},
+      ]},
+    ],
+  };
+  await db.projects.put(seeded);
+  const editor=await openProject(db,seeded.id);
+  expect(editor).not.toBeNull();
+  vi.stubGlobal('document',{addEventListener:()=>{},removeEventListener:()=>{},visibilityState:'visible'});
+  vi.stubGlobal('addEventListener',()=>{});
+  vi.stubGlobal('removeEventListener',()=>{});
+  const detach=editor!.attach();
+
+  editor!.update(p=>({...p,music:{assetId:newMusic.id,name:'new-music',volume:0.4}}));
+  editor!.updateScene('a',{audioAssetId:newRec.id});
+  editor!.updateElement('a','el-1',{assetId:newImg.id});
+  editor!.removeElement('a','el-shared');
+  await editor!.flush();
+  detach();
+  vi.unstubAllGlobals();
+  await openProject(db,seeded.id);
+
+  expect(await db.assets.get(oldMusic.id)).toBeUndefined();
+  expect(await db.assets.get(newMusic.id)).toBeDefined();
+  expect(await db.assets.get(oldRec.id)).toBeUndefined();
+  expect(await db.assets.get(newRec.id)).toBeDefined();
+  expect(await db.assets.get(oldImg.id)).toBeUndefined();
+  expect(await db.assets.get(newImg.id)).toBeDefined();
+  expect(await db.assets.get(shared.id)).toBeDefined();
+});
+
+it('preserves an asset removed, flushed, and restored via undo before closing',async()=>{
+  // @ts-expect-error fake-indexeddb/auto has no exports typing
+  await import('fake-indexeddb/auto');
+  const { openStore } = await import('@openheygen/studio-core');
+  const db=await openStore('editor-undo-'+crypto.randomUUID());
+  const music={id:'m-undo',kind:'audio' as const,name:'undo-music',blob:new Blob(['m']),createdAt:Date.now()};
+  await db.assets.put(music);
+
+  const seeded:Project={
+    ...current().project,
+    music:{assetId:music.id,name:'undo-music',volume:0.3},
+  };
+  await db.projects.put(seeded);
+  const editor=await openProject(db,seeded.id);
+  expect(editor).not.toBeNull();
+  vi.stubGlobal('document',{addEventListener:()=>{},removeEventListener:()=>{},visibilityState:'visible'});
+  vi.stubGlobal('addEventListener',()=>{});
+  vi.stubGlobal('removeEventListener',()=>{});
+  const detach=editor!.attach();
+
+  editor!.update(p=>({...p,music:null}));
+  await editor!.flush();
+  editor!.undo();
+  await editor!.flush();
+  detach();
+  vi.unstubAllGlobals();
+  await openProject(db,seeded.id);
+
+  expect(await db.assets.get(music.id)).toBeDefined();
+});

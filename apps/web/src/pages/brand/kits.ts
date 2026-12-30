@@ -1,5 +1,8 @@
 import type { BrandEdition, BrandKit, Project } from '@openheygen/contracts';
 import type { StudioStore } from '@openheygen/studio-core';
+import { brandFiles } from '../../lib/project-assets.ts';
+
+export { brandFiles };
 
 export const newKit = (name: string, colors: string[]): BrandKit =>
   ({ id: crypto.randomUUID(), name, colors: [...colors], logoAssetId: null, createdAt: Date.now(), revision: 1 });
@@ -11,11 +14,6 @@ export const copyKit = (kit: BrandKit): BrandKit => ({
   ...structuredClone(edition(kit)), ...newKit(('Copy of ' + kit.name).slice(0, 80), kit.colors),
   logoAssetId: kit.logoAssetId, updatedAt:Date.now()
 });
-
-export function brandFiles(kit: BrandKit) {
-  return [...new Set([kit, ...kit.previous ?? [], ...kit.following ?? []].flatMap(k =>
-    [...k.logoAssetId ? [k.logoAssetId] : [], ...k.assetIds ?? [], ...k.logoAssetIds ?? []]))];
-}
 
 export function pinBrand(project: Project, kit: BrandKit | null): Project {
   if (!kit) return { ...project, brandKitId: null, brandSnapshot: undefined, brandVersion: undefined };

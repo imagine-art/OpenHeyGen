@@ -3,6 +3,7 @@ import type { Project, Scene, SceneElement, SceneNote, SceneTake } from '@openhe
 import { createScene, rebaseCues, voiceInputs, type StudioStore } from '@openheygen/studio-core';
 
 import { changeProject, nextRevision } from '../lib/project-change.ts';
+import { projectAssetIds, removeUnusedAssets } from '../lib/project-assets.ts';
 
 export type SaveStatus = 'saved' | 'unsaved' | 'saving' | 'failed';
 /** Set when storage no longer holds the version this tab last read or wrote. Saving stops until the user decides. */
@@ -50,6 +51,7 @@ export class EditorState {
   private snap: Snapshot;
   private closed = false;
   private clip?:Clip;
+  private removedAssets = new Set<string>();
 
   constructor(store: StudioStore, project: Project) {
     this.store = store; this.saved = project; this.base = project.updatedAt;
@@ -72,7 +74,16 @@ export class EditorState {
     return () => {
       off(); document.removeEventListener('visibilitychange', hide); removeEventListener('focus', check);
       removeEventListener('beforeunload', leave); removeEventListener('pagehide', pagehide);
-      const id = this.snap.project.id; const done = this.flush().finally(() => { if (closing.get(id) === done) closing.delete(id); });
+      const id = this.snap.project.id;
+      const done = this.flush()
+        .then(() => {
+          if (!this.removedAssets.size) return;
+          const candidates = [...this.removedAssets];
+          this.removedAssets.clear();
+          return removeUnusedAssets(this.store, candidates);
+        })
+        .catch(() => undefined)
+        .finally(() => { if (closing.get(id) === done) closing.delete(id); });
       closing.set(id, done);
     };
   }
@@ -264,8 +275,14 @@ export class EditorState {
         return { ...project, updatedAt: revision };
       });
       if (conflict) { this.set({ conflict, save: 'unsaved' }); return; }
+      const prevSaved = this.saved;
       this.base = revision;
       this.saved = project;
+      const currentAssets = new Set(projectAssetIds(project));
+      for (const id of projectAssetIds(prevSaved)) {
+        if (!currentAssets.has(id)) this.removedAssets.add(id);
+      }
+      for (const id of currentAssets) this.removedAssets.delete(id);
       this.set({ conflict: null, save: this.dirty ? 'unsaved' : 'saved' });
     } catch { this.set({ save: 'failed' }); }
   }
