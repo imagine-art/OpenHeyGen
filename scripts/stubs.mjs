@@ -6,7 +6,7 @@ import { RUNS, stubAreas } from '../apps/web/src/stubs/index.ts';
 
 const OUT = 'docs/todo.md'; const HERE = 'apps/web/src';
 const TITLES = { frame: 'Frame, home and workspace', studio: 'Studio', library: 'Projects and sharing', brand: 'Brand, templates and translation', avatar: 'Avatars and voices', apps: 'Apps' };
-const paths = readdirSync(HERE, { recursive: true }).filter((f) =>
+const paths = readdirSync(HERE, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) =>
   /\.tsx?$/.test(f) && !/(^|\/)(stubs|test|vendor)\/|\.(test|spec)\./.test(f));
 const files = paths.map((f) => readFileSync(join(HERE, f), 'utf8')).join('\n');
 const problems = []; const seen = new Set();
@@ -75,6 +75,6 @@ ${Object.entries(stubAreas).filter(([, l]) => Object.keys(l).length).map(([area,
 ${Object.entries(list).map(([id, s]) => `### ${s.title}\n\n${s.will}\n\n- Needs: ${s.needs}\n- ${RUNS[s.runs]}\n- Start in [${s.start}](../${s.start}), id \`${id}\``).join('\n\n')}`).join('\n\n')}
 `.trimEnd() + '\n';
 if (process.argv.includes('--check')) {
-  if (!existsSync(OUT) || readFileSync(OUT, 'utf8') !== text) { console.error('The list of unfinished parts is out of date. Run: npm run stubs'); process.exit(1); }
+  if (!existsSync(OUT) || readFileSync(OUT, 'utf8').replaceAll('\r\n', '\n') !== text) { console.error('The list of unfinished parts is out of date. Run: npm run stubs'); process.exit(1); }
   console.log(`Unfinished parts listed: ${seen.size}`);
 } else { writeFileSync(OUT, text); console.log(`Wrote ${OUT} with ${seen.size} parts`); }

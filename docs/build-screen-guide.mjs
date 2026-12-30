@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 const docs = dirname(fileURLToPath(import.meta.url))
 const screens = join(docs, 'screens')
-const md = await readFile(join(screens, 'README.md'), 'utf8')
+const md = (await readFile(join(screens, 'README.md'), 'utf8')).replaceAll('\r\n', '\n')
 const rows = []
 const paths = new Set()
 const photos = []
@@ -27,7 +27,7 @@ if (!rows.length || new Set(photos).size !== rows.length * 2)
 const data = 'globalThis.screenGuide = ' + JSON.stringify(rows, null, 2) + '\n'
 const manifest = join(screens, 'guide-data.js')
 if (process.argv.includes('--site')) {
-  if ((await readFile(manifest, 'utf8')) !== data)
+  if ((await readFile(manifest, 'utf8')).replaceAll('\r\n', '\n') !== data)
     throw Error('Refresh the gallery with node docs/build-screen-guide.mjs')
   const dist = join(docs, '..', 'apps/web/dist')
   await stat(join(dist, 'index.html'))

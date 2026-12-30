@@ -73,7 +73,12 @@ test('unrelated results, link targets and job names outside the input folder are
   await writeFile(file,JSON.stringify({format:'openheygen-batch-1',jobs:[{input:'../file.render.json',state:'pending'}]}));
   await assert.rejects(runBatch(ctx),/not a usable/);
   await rm(file);
-  await symlink(ctx.inputs[0],file);
+  try {
+    await symlink(ctx.inputs[0],file);
+  } catch (e) {
+    if (e?.code !== 'EPERM' || process.platform !== 'win32') throw e;
+    await symlink(ctx.source,file,'junction');
+  }
   await assert.rejects(runBatch(ctx),/valid results folder/);
   assert.equal(ctx.calls.length,0);
 });

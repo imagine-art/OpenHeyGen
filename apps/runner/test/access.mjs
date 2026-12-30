@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
-import { symlink, writeFile } from 'node:fs/promises';
+import { mkdir, symlink, writeFile } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
 import { connect } from 'node:net';
 import { test } from 'node:test';
@@ -64,8 +64,20 @@ test('serves the page and nothing outside it', async (t) => {
   await writeFile(join(web,'engine.wasm'), 'fixture');
   assert.match((await call('GET','/module.mjs',{auth:false})).headers['content-type'], /^text\/javascript/);
   assert.equal((await call('GET','/engine.wasm',{auth:false})).headers['content-type'], 'application/wasm');
-  await symlink(join(web, '..', 'secret.txt'), join(web, 'link.txt')); await writeFile(join(web, '.env'), 'x');
-  for (const p of ['/../secret.txt', '/assets/../../secret.txt', '/%2e%2e/secret.txt', '/..%2fsecret.txt', '/%2e%2e%2fsecret.txt', '/..%5csecret.txt', '/link.txt', '/.env', '/a%00b', '/%', '/assets', '//etc/passwd', `${web}/../secret.txt`]) {
+  const webUrlPath = `/${web.replace(/^[\\/]+/, '').replaceAll('\\', '/')}/../secret.txt`;
+  const escapePaths = ['/../secret.txt', '/assets/../../secret.txt', '/%2e%2e/secret.txt', '/..%2fsecret.txt', '/%2e%2e%2fsecret.txt', '/..%5csecret.txt', '/link.txt', '/.env', '/a%00b', '/%', '/assets', '//etc/passwd', webUrlPath];
+  try {
+    await symlink(join(web, '..', 'secret.txt'), join(web, 'link.txt'));
+  } catch (e) {
+    if (e?.code !== 'EPERM' || process.platform !== 'win32') throw e;
+    const outside = join(web, '..', 'outside');
+    await mkdir(outside, { recursive: true });
+    await writeFile(join(outside, 'secret.txt'), 'secret');
+    await symlink(outside, join(web, 'outside-link'), 'junction');
+    escapePaths.push('/outside-link/secret.txt');
+  }
+  await writeFile(join(web, '.env'), 'x');
+  for (const p of escapePaths) {
     const r = await call('GET', p, { auth: false });
     assert.equal(r.status, 404, p); assert.ok(!r.bytes.includes('secret"') && !r.bytes.toString().startsWith('secret'), p);
   }

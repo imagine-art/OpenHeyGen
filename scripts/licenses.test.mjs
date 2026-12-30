@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { auditPackages, excludedModule } from './license-policy.mjs';
 
-const read = file => readFileSync(file, 'utf8');
+const read = file => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 const json = file => JSON.parse(read(file));
 const notices = read('apps/web/public/third-party-notices.txt');
 const desktop = json('runtime/package-lock.json').packages;
@@ -26,6 +26,7 @@ test('reject unreviewed licences, missing credits and accidental inclusion of de
   assert.throws(() => auditPackages({ 'node_modules/onnxruntime-common': pkg('MIT', true) }, 'browser'), /Missing/);
   assert.throws(() => auditPackages({ 'node_modules/lightningcss': pkg('MPL-2.0') }, 'browser'), /Review/);
   auditPackages({ 'node_modules/lightningcss': pkg('MPL-2.0', true) }, 'browser');
+  auditPackages({ 'node_modules/onnxruntime-common': pkg('MIT', true) }, 'browser', 'onnxruntime-common 1.33.0 (MIT)\r\n');
   for (const name of ['lightningcss', 'archiver-node', 'unzipper-esm', 'mediabunny', 'guid-typescript', '@napi-rs/canvas']) {
     assert(excludedModule('import "' + name + '";'));
   }
