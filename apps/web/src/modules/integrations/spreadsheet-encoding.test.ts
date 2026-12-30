@@ -1,4 +1,6 @@
 import { expect, test } from 'vitest';
+import { readDocument } from '../../pages/common/draft-text.ts';
+import { readScriptFile } from '../../pages/translate/intake.ts';
 import { importSpreadsheet } from './spreadsheet.ts';
 
 const csv = (bytes: Uint8Array<ArrayBuffer>) => importSpreadsheet(new File([bytes], 'scripts.csv'), new AbortController().signal);
@@ -15,4 +17,10 @@ test('reads UTF-8 with or without a byte order mark', async () => {
     expect(sheet.headers).toEqual(['title', 'script']);
     expect(sheet.data[0]).toEqual(['Café', 'Welcome “friends”.']);
   }
+});
+
+test('subtitle and script files are not read with replaced characters either', async () => {
+  const bytes = new Uint8Array([...new TextEncoder().encode('1\n00:00:01,000 --> 00:00:02,000\nCaf'), 0xe9, 10]);
+  await expect(readScriptFile(new File([bytes], 'talk.srt'), 10)).rejects.toThrow(/UTF-8/);
+  await expect(readDocument(new File([bytes], 'talk.srt'))).rejects.toThrow(/UTF-8/);
 });

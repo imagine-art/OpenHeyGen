@@ -14,6 +14,7 @@ import { processAudio, processVideo, readSource } from './media.ts';
 import { safePauses, speechReview } from './review.ts';
 import { keepRanges, pauses, RATE, type Cut } from './speech.ts';
 import './cleanup.css';
+import { readUtf8 } from '../common/script-text.ts';
 
 interface Recording { id?: string; name: string; blob: Blob }
 interface Edits {
@@ -157,7 +158,7 @@ function Edit({source,draft,apply,back}:{source:Source;draft:MediaDraft<Edits>;a
   };
   const findWords = (file?:File) => void task.run(async ({signal}) => {
     if (file && (file.size > 1024 ** 2 || !/\.(vtt|srt)$/i.test(file.name))) throw Error('Choose timed SRT or VTT captions under 1 MB.');
-    const rows = file ? importCaptions(await file.text(), file.name,media.seconds)
+    const rows = file ? importCaptions(await readUtf8(file), file.name,media.seconds)
       : (await transcribeWords(media,signal,show)).flatMap(({text,timestamp:[start,end]})=>
         start!==null && end!==null ? [{text,start,end}] : []);
     signal.throwIfAborted();

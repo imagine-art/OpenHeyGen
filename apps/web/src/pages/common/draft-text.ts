@@ -1,11 +1,11 @@
 import type { RunContext } from '@openheygen/contracts';
 import type { AppServices } from '../../services.tsx';
-import { parseScript } from './script-text.ts';
+import { parseScript, readUtf8 } from './script-text.ts';
 
 export async function readDocument(file: File) {
   if (!/\.(txt|md|markdown|vtt|srt)$/i.test(file.name) || file.size > 1048576)
     throw Error('Choose a TXT, Markdown, SRT or VTT document up to 1 MB.');
-  const text = parseScript(await file.text(), file.name).join('\n\n');
+  const text = parseScript(await readUtf8(file), file.name).join('\n\n');
   if (!text) throw Error('No text found. Try another file.');
   return text;
 }

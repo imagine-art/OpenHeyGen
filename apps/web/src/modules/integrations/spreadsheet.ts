@@ -1,6 +1,6 @@
 import Papa from 'papaparse';
 import type { SheetData } from 'read-excel-file/browser';
-import { paragraphs, titleFrom } from '../../pages/common/script-text.ts';
+import { paragraphs, titleFrom, readUtf8 } from '../../pages/common/script-text.ts';
 
 export const starterCSV = Papa.unparse([
   {
@@ -38,10 +38,7 @@ export function readSheet(text: string) {
 
 export async function importSpreadsheet(file: File, signal: AbortSignal) {
   if (/\.csv$/i.test(file.name)) {
-    let text: string;
-    // file.text() would swap unreadable bytes for placeholders, and they would end up in the narration.
-    try { text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()); }
-    catch { throw Error('Save this spreadsheet as UTF-8 CSV or XLSX so all characters can be read.'); }
+    const text = await readUtf8(file);
     signal.throwIfAborted();
     return readSheet(text);
   }

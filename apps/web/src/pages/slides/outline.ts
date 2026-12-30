@@ -1,7 +1,7 @@
 import MiniSearch from 'minisearch';
 import type { VoiceChoice } from '@openheygen/contracts';
 import { readDocument } from '../common/draft-text.ts';
-import { titleFrom } from '../common/script-text.ts';
+import { titleFrom, readUtf8 } from '../common/script-text.ts';
 import { maximum, type Slide } from './read.ts';
 import { slideText, splitSentences } from './sentences.ts';
 
@@ -67,7 +67,7 @@ export function writtenSlides(scenes: string[]) {
 export async function readNotes(file: File) {
   if (file.size > 1024 ** 2) throw Error('Choose notes up to 1 MB.');
   if (!/\.(txt|md|markdown)$/i.test(file.name)) return readDocument(file);
-  const text = (await file.text()).replace(/^\uFEFF/, '').trim();
+  const text = (await readUtf8(file)).replace(/^\uFEFF/, '').trim();
   if (!text) throw Error('The notes file is empty.');
   return text;
 }

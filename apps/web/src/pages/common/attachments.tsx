@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { plural } from './format.ts';
 import { cleanPicture, PICTURE_TYPES } from './photo.ts';
 import { draftProject, openNew, type Draft } from './projects.ts';
-import { parseScript, titleFrom } from './script-text.ts';
+import { parseScript, titleFrom, readUtf8 } from './script-text.ts';
 import { useTask } from './use-task.ts';
 import './attachments.css';
 
@@ -18,7 +18,7 @@ async function readFile(file: File): Promise<Attachment> {
   if (PICTURE_TYPES.includes(file.type)) return { ...entry, picture: await cleanPicture(file) };
   if (!/\.(txt|md|markdown|srt|vtt)$/i.test(file.name)) throw new Error('Choose a JPEG, PNG, WebP, TXT, Markdown, SRT or VTT file.');
   if (file.size > 1024 * 1024) throw new Error('Choose a document up to 1 MB.');
-  const scripts = parseScript(await file.text(), file.name);
+  const scripts = parseScript(await readUtf8(file), file.name);
   if (!scripts.length) throw new Error(`No script found in ${file.name}. Check the text or choose another file.`);
   return { ...entry, scripts };
 }

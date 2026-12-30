@@ -16,6 +16,7 @@ import { CaptionTranscription } from './caption-transcribe.tsx';
 import { captionFrames, captionIssue, captionSize, fonts, importCaptions, linePaint, newCaptions, savedLook,
   type CaptionSession, type CaptionLine } from './caption-track.ts';
 import './caption-tool.css';
+import { readUtf8 } from '../common/script-text.ts';
 
 export { captionIssue };
 
@@ -231,7 +232,7 @@ function CaptionEditor({ media, url, draft, changeVideo }: {
                 if (f)
                   void importTask.run(async ({ signal }) => {
                     if (f.size > 2000000) throw Error('Choose subtitles up to 2 MB.');
-                    const data = importCaptions(await f.text(), f.name, media.seconds);
+                    const data = importCaptions(await readUtf8(f), f.name, media.seconds);
                     signal.throwIfAborted();
                     set(data);
                   });
