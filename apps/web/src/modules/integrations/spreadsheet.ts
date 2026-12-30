@@ -37,7 +37,14 @@ export function readSheet(text: string) {
 }
 
 export async function importSpreadsheet(file: File, signal: AbortSignal) {
-  if (/\.csv$/i.test(file.name)) return readSheet(await file.text());
+  if (/\.csv$/i.test(file.name)) {
+    let text: string;
+    // file.text() would swap unreadable bytes for placeholders, and they would end up in the narration.
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()); }
+    catch { throw Error('Save this spreadsheet as UTF-8 CSV or XLSX so all characters can be read.'); }
+    signal.throwIfAborted();
+    return readSheet(text);
+  }
   if (!/\.xlsx$/i.test(file.name)) throw Error('Choose a CSV or Excel (.xlsx) spreadsheet.');
   const [{ readSheet: firstSheet }, { unzipSync }] = await Promise.all([
     import('read-excel-file/browser'), import('fflate'),
