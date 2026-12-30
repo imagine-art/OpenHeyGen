@@ -28,7 +28,7 @@ function Form({ onClose }: { onClose: () => void }) {
   const create = () => task.run(async () => { await openNew(store, draftProject({ title: name.replace(/\.[^.]+$/, '') || titleFrom(scripts[0] ?? ''), aspect, scripts })); return true; }).then((ok) => { if (ok) onClose(); });
   return <>
     <label className="btn sh-file"><FileUp size={17} />Choose a file<input type="file" className="sr-only" accept=".txt,.md,.markdown,.srt,.vtt" onChange={(e) => { read(e.target.files?.[0]); e.target.value = ''; }} /></label>
-    <Field label="Script" help="A blank line starts a new scene. Markdown headings and subtitle times are left out."><textarea className="input" rows={9} value={text} onChange={(e) => { setText(e.target.value); if (!e.target.value) setName(''); }} placeholder="Or paste your script here" /></Field>
+    <Field label="Script" help="A blank line starts a new scene. Markdown headings, comments and crossed-out text are left out, and so are subtitle times."><textarea className="input" rows={9} value={text} onChange={(e) => { setText(e.target.value); if (!e.target.value) setName(''); }} placeholder="Or paste your script here" /></Field>
     <div className="sh-row sh-between"><AspectPicker value={aspect} onChange={setAspect} /><span className="small muted" aria-live="polite">{scripts.length ? plural(scripts.length, 'scene') : 'No text yet'}</span></div>
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
     <Button variant="primary" disabled={!scripts.length || task.busy} onClick={() => void create()}>Open as scenes</Button>
