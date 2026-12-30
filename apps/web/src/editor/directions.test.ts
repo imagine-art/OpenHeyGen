@@ -56,3 +56,20 @@ it('tracks both poster and video assets for transfer and deletion', () => {
   ];
   expect(projectAssetIds(project)).toEqual(['poster', 'clip']);
 });
+it('reads voice directions from whole words, not from letters inside other words', () => {
+  // "cloud" holds "loud", "software" holds "soft" and "breakfast" holds "fast".
+  expect(voiceDirection('our cloud software')).toBeNull();
+  expect(voiceDirection('the breakfast menu')).toBeNull();
+  expect(voiceDirection('calm, about our cloud breakfast')).toEqual({ speed: 0.85, volume: 0.8 });
+  expect(voiceDirection('calmly and softly')).toEqual({ speed: 0.85, volume: 0.65 });
+  expect(voiceDirection('a bit quicker, louder')).toEqual({ speed: 1.2, volume: 1 });
+});
+it('reads motion speed from whole words', () => {
+  expect(motionDirection('fade in the breakfast slide')?.transitionMs).toBe(500);
+  expect(motionDirection('fade in quickly')?.transitionMs).toBe(200);
+  expect(motionDirection('rise slowly')?.transitionMs).toBe(1000);
+  // "2 slides" is a count, not two seconds.
+  expect(motionDirection('zoom on 2 slides')?.transitionMs).toBe(500);
+  expect(motionDirection('pop in over 1.5 seconds')?.transitionMs).toBe(1500);
+  expect(motionDirection('pop in over 1 sec')?.transitionMs).toBe(1000);
+});
