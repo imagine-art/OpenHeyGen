@@ -10,7 +10,8 @@ import { readScriptSheet, writeScriptSheet, type SheetFormat } from './file.ts';
 import type { SheetRow } from './rows.ts';
 import './script-sheet.css';
 
-const WARNINGS = { edited: 'You also changed this text after the sheet was downloaded.', empty: 'The new text is empty.' };
+const WARNINGS = { edited: 'The text here is not the same as the original in the sheet. Compare both before you keep this.', empty: 'The new text is empty.' };
+const DAMAGE = { converted: 'Your spreadsheet app turned the new text into a number or date. Format the cell as text, type it again and import the sheet again.', cut: 'Your spreadsheet app cut off the end of this long script. Edit the CSV file in a text editor instead.' };
 
 export default function ScriptSheet({ onClose }: { onClose: () => void }) {
   const { state, project } = useEditor(); const { toast } = useApp(); const task = useTask();
@@ -38,14 +39,15 @@ export default function ScriptSheet({ onClose }: { onClose: () => void }) {
   </div>;
 }
 
-function Changes({ review: { changes, gone, added }, apply }: { review: Review; apply: (chosen: SheetChange[]) => void }) {
+function Changes({ review: { changes, gone, added, damaged }, apply }: { review: Review; apply: (chosen: SheetChange[]) => void }) {
   // Remembers only what was switched by hand. The rest follows the check.
   const [switched, setSwitched] = useState<Record<string, boolean>>({});
   const on = (change: SheetChange) => switched[change.id] ?? !change.check;
   const chosen = changes.filter(on);
   const redo = chosen.filter((change) => change.redo).length;
   return <>
-    <p role="status">{changes.length ? `${plural(changes.length, 'change')} found. ${chosen.length} selected.` : 'Nothing was changed in this sheet.'}</p>
+    <p role="status">{changes.length ? `${plural(changes.length, 'change')} found. ${chosen.length} selected.` : damaged.length ? 'No changes can be applied.' : 'Nothing was changed in this sheet.'}</p>
+    {damaged.map(({ scene, part, why }) => <Notice key={`${scene} ${part}`} tone="warn"><b>Scene {scene} · {part}</b> was skipped. {DAMAGE[why]}</Notice>)}
     {gone ? <p className="small muted">{plural(gone, 'row')} skipped, because the scene or layer is no longer in this project.</p> : null}
     {added ? <p className="small muted">{plural(added, 'row')} without an ID skipped. Add new scenes in Studio.</p> : null}
     <ul className="ss-list">{changes.map((change) => <li key={change.id}>

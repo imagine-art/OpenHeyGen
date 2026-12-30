@@ -1,4 +1,5 @@
 import type { Project, SceneTake, TextElement } from '@openheygen/contracts';
+import { unzipSync, strFromU8 } from 'fflate';
 import { createProject, createScene, type StudioStore } from '@openheygen/studio-core';
 import { expect, test, vi } from 'vitest';
 import { EditorState } from '../state.ts';
@@ -22,7 +23,7 @@ test.each(['xlsx', 'csv'] as const)('a %s file brings every text back as it was'
   const file = new File([await writeScriptSheet(project, format)], `script.${format}`);
   const rows = await readScriptSheet(file);
   expect(rows.map((row) => row.text)).toEqual(['First line.\nSecond "quoted", line.', '-50% today', '=SUM(A1) costs 007', "'=already quoted", 'مرحبا 你好 🎬', '']);
-  expect(reviewSheet(project, rows)).toEqual({ changes: [], gone: 0, added: 0 });
+  expect(reviewSheet(project, rows)).toEqual({ changes: [], gone: 0, added: 0, damaged: [] });
 });
 
 test('a CSV cell never starts like a formula', async () => {
@@ -42,7 +43,7 @@ test('files that are not script sheets are explained', async () => {
   await expect(readScriptSheet(new File(['not a workbook'], 'a.xlsx'))).rejects.toThrow('could not be read');
   await expect(readScriptSheet(new File([new Uint8Array([0x49, 0x44, 0xe9])], 'a.csv'))).rejects.toThrow('CSV UTF-8');
   await expect(readScriptSheet(new File(['x'], 'a.pdf'))).rejects.toThrow('.xlsx or .csv');
-  await expect(writeScriptSheet(video('a'.repeat(40_000)), 'xlsx')).rejects.toThrow('CSV file instead');
+  await expect(writeScriptSheet(video('a'.repeat(40_000)), 'xlsx')).rejects.toThrow('in a text editor');
 });
 
 test('only text the reviewer touched is a change, even in an old sheet', () => {
@@ -93,4 +94,58 @@ test('chosen changes are one undo step, and timed layers follow their words', ()
   expect(scenes[0]!.elements[0]).toMatchObject({ text: 'Our team', cue: { start: 3, end: 3 } });
   state.undo();
   expect(state.getSnapshot().project).toBe(project);
+});
+
+/** What a spreadsheet app saves: each cell with the type the app chose for it. */
+async function workbook(table: (string | number | Date)[][]): Promise<File> {
+  const { default: write } = await import('write-excel-file/browser');
+  const cells = table.map((row) => row.map((value) => (value instanceof Date ? { value, type: Date, format: 'd mmm' } : typeof value === 'number' ? { value, type: Number, format: '0%' } : { value, type: String })));
+  return new File([await write(cells).toBlob()], 'saved.xlsx');
+}
+const csvCells = async (project: Project) => {
+  const { default: Papa } = await import('papaparse');
+  return Papa.parse<string[]>((await (await writeScriptSheet(project, 'csv')).text()).replace(/^\uFEFF/, '')).data;
+};
+
+test('the Excel file asks for text cells, so typed percentages and dates stay as typed', async () => {
+  const parts = unzipSync(new Uint8Array(await (await writeScriptSheet(video('One'), 'xlsx')).arrayBuffer()));
+  const used = [...strFromU8(parts['xl/worksheets/sheet1.xml']!).matchAll(/<c [^>]*\bs="(\d+)"/g)].map((match) => Number(match[1]));
+  expect(used).toHaveLength(10);
+  // Format 49 is Text.
+  const cellStyles = strFromU8(parts['xl/styles.xml']!).split('<cellXfs')[1]!.match(/<xf [^>]*>/g)!;
+  expect(used.every((style) => cellStyles[style]!.includes('numFmtId="49"'))).toBe(true);
+});
+
+test('text that a spreadsheet app turned into a number or date is never applied', async () => {
+  const project = video('50%', 'On 1 May', 'Three', '2027');
+  const [head, ...body] = toTable(project) as (string | number | Date)[][];
+  body[0]![3] = 0.6; body[1]![3] = new Date(Date.UTC(2027, 4, 2)); body[2]![3] = 'Three!';
+  // Converted by the app, but not edited.
+  body[3]![2] = 2027; body[3]![3] = 2027;
+  const review = reviewSheet(project, await readScriptSheet(await workbook([head!, ...body])));
+  expect(review.changes).toMatchObject([{ scene: 3, next: 'Three!', check: null }]);
+  expect(review.damaged).toEqual([{ scene: 1, part: 'Script', why: 'converted' }, { scene: 2, part: 'Script', why: 'converted' }]);
+});
+
+test('a CSV file saved as a workbook loses the mark in front of formulas, and nothing else', async () => {
+  const project = video('-50% today', "'=quoted", "'tis fine");
+  const cells = await csvCells(project);
+  expect(cells[1]![3]).toBe("'-50% today");
+  cells[1]![3] = "'-60% today";
+  expect(reviewSheet(project, await readScriptSheet(await workbook(cells)))).toMatchObject({ changes: [{ scene: 1, next: '-60% today', check: null }], damaged: [] });
+  // The Excel download has no such mark, so an apostrophe in it belongs to the script, also when it is saved as CSV.
+  const { default: Papa } = await import('papaparse');
+  expect(reviewSheet(project, await readScriptSheet(new File([Papa.unparse(toTable(project))], 'saved.csv'))).changes).toEqual([]);
+});
+
+test('a long script that was cut off is never applied, but a whole one is', async () => {
+  const long = 'word '.repeat(8000) + 'end';
+  const project = video(long, 'Two');
+  const cells = await csvCells(project);
+  const save = async (table: string[][]) => { const { default: Papa } = await import('papaparse'); return new File([Papa.unparse(table)], 'saved.csv'); };
+  const whole = structuredClone(cells); whole[1]![3] = long.replace('word', 'Word');
+  expect(reviewSheet(project, await readScriptSheet(await save(whole)))).toMatchObject({ changes: [{ scene: 1, check: null }], damaged: [] });
+  const cut = structuredClone(whole);
+  cut[1]![2] = cut[1]![2]!.slice(0, 32_767); cut[1]![3] = cut[1]![3]!.slice(0, 32_767); cut[2]![3] = 'Two!';
+  expect(reviewSheet(project, await readScriptSheet(await save(cut)))).toMatchObject({ changes: [{ scene: 2 }], damaged: [{ scene: 1, why: 'cut' }] });
 });
