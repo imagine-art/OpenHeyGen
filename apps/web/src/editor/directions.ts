@@ -1,6 +1,17 @@
 import { restingMotion } from '@openheygen/studio-core';
 import type { Animation, LayerEffects, MotionCurve } from '@openheygen/contracts';
 
+// Whole words only, so "cloud" is not "loud" and "breakfast" is not "fast".
+const whole = (...forms: string[]) => new RegExp(`\\b(?:${forms.join('|')})\\b`, 'i');
+const SLOW = 'slow(?:er|ly)?';
+const QUICK = ['fast(?:er)?', 'quick(?:er|ly)?'];
+const BRISK = 'brisk(?:er|ly)?';
+const SOFT = ['soft(?:er|ly)?', 'quiet(?:er|ly)?', 'gentle', 'gentler', 'gently'];
+const LOUD = 'loud(?:er|ly)?';
+const CALM = whole('calm(?:er|ly|ing)?', 'relax(?:ed|ing)?', SLOW, ...SOFT);
+const BRIGHT = whole('energetic(?:ally)?', 'excited(?:ly)?', 'upbeat', BRISK, LOUD, ...QUICK);
+const NEUTRAL = whole('normal(?:ly)?', 'neutral(?:ly)?', 'natural(?:ly)?');
+
 /** A deliberately small, offline vocabulary. Return null rather than guessing at unknown words. */
 export function motionDirection(words: string): LayerEffects | null {
   const input = words.toLowerCase();
@@ -33,24 +44,24 @@ export function motionDirection(words: string): LayerEffects | null {
     ];
   }
   if (motion.enter === 'none' && motion.exit === 'none' && !motion.zoom && !motion.keyframes) return null;
-  const duration = input.match(/(\d*\.?\d+)\s*(ms|s)/);
+  const duration = input.match(/(\d*\.?\d+)\s*(ms|s(?:ec(?:ond)?s?)?)\b/);
   motion.transitionMs = duration
-    ? Math.max(100, Math.min(2000, Math.round(Number(duration[1]) * (duration[2] === 's' ? 1000 : 1))))
-    : /slow/.test(input)
+    ? Math.max(100, Math.min(2000, Math.round(Number(duration[1]) * (duration[2] === 'ms' ? 1 : 1000))))
+    : whole(SLOW).test(input)
       ? 1000
-      : /fast|quick/.test(input)
+      : whole(...QUICK).test(input)
         ? 200
         : 500;
   return motion;
 }
 export function voiceDirection(words: string, range = { min: 0.5, max: 2 }) {
-  const calm = /calm|slow|gentle|relax|soft|quiet/i.test(words);
-  const bright = /energetic|excited|brisk|quick|fast|upbeat|loud/i.test(words);
-  const neutral = /normal|neutral|natural/i.test(words);
+  const calm = CALM.test(words);
+  const bright = BRIGHT.test(words);
+  const neutral = NEUTRAL.test(words);
   if (!calm && !bright && !neutral) return null;
-  const speed = neutral ? 1 : /fast|quick|brisk/i.test(words) ? 1.2 : calm ? 0.85 : 1.15;
+  const speed = neutral ? 1 : whole(BRISK, ...QUICK).test(words) ? 1.2 : calm ? 0.85 : 1.15;
   return {
     speed: Math.max(range.min, Math.min(range.max, speed)),
-    volume: /soft|quiet|gentle/i.test(words) ? 0.65 : /loud/i.test(words) ? 1 : calm ? 0.8 : 1,
+    volume: whole(...SOFT).test(words) ? 0.65 : whole(LOUD).test(words) ? 1 : calm ? 0.8 : 1,
   };
 }
