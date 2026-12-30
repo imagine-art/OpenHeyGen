@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 const OUT = 'apps/web/public/third-party-notices.txt';
+const lf = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 /** What ends up in the built page. Build and test tools are not shipped, so they are not listed. */
 const bundled = ['img-comparison-slider','@met4citizen/talkinghead','three','@casl/ability','@ucast/core','@ucast/js','@ucast/mongo','@ucast/mongo2js','signalsmith-stretch','react', 'react-dom', 'scheduler', 'lucide-react', '@fontsource-variable/albert-sans', '@fontsource-variable/outfit', 'driver.js', 'fflate', 'i18next', 'mustache', 'use-undo', 'idb-keyval', 'zod', 'read-excel-file', 'write-excel-file', 'saxen', 'worker-f', '@dagrejs/graphlib', 'fuse.js', 'pdfjs-dist', '@dicebear/core', '@dicebear/avataaars', 'mp4-muxer','webm-muxer','mp4box','pica','papaparse','glur','multimath','@huggingface/transformers','@huggingface/jinja','@huggingface/tokenizers','onnxruntime-web','@sapphi-red/speex-preprocess-wasm', 'minisearch','@tweenjs/tween.js','parse5','entities'];
 const slidePackages = ['pptxgenjs', 'reveal.js'];
@@ -30,14 +31,14 @@ function heading(name) {
 }
 function licence(name) {
   const file = special.get(name) ?? `node_modules/${name}/LICENSE`;
-  return readFileSync(file, 'utf8').replaceAll('\r\n', '\n').replace(/[ \t]+$/gm, '').trim();
+  return lf(file).replace(/[ \t]+$/gm, '').trim();
 }
 const parts = bundled.map((name) => {
-  const notice = name.startsWith('@ucast/') ? readFileSync(`node_modules/${name}/NOTICE`, 'utf8').trim() + '\n\n' : '';
+  const notice = name.startsWith('@ucast/') ? lf(`node_modules/${name}/NOTICE`).trim() + '\n\n' : '';
   return `${heading(name)}\n\n${notice}${licence(name)}\n`;
 });
 // Includes the upstream commits and notices of the code bundled into each distribution.
-const slideNotices = readFileSync('apps/web/src/pages/slides/NOTICES.txt', 'utf8').replace(/\r\n/g, '\n').trim();
+const slideNotices = lf('apps/web/src/pages/slides/NOTICES.txt').trim();
 for (const name of slidePackages) {
   const {version} = JSON.parse(readFileSync(`node_modules/${name}/package.json`, 'utf8'));
   if (!slideNotices.includes(`${name} ${version} (MIT)`)) throw Error(`Refresh the source and licence for ${name} ${version} in slides/NOTICES.txt`);
@@ -67,7 +68,7 @@ for (const [name,notice] of [
   ['AnticPan mini-pixel-art (MIT), local ONNX sampling and model weights','mini-pixel-art'],
   ['CMUdict pronunciation dictionary, Carnegie Mellon University, revision 74790861','cmudict'],
   ['massless by Chuck Crawley (MIT), adapted model download and verification code','massless'],
-]) parts.push(name+'\n\n'+readFileSync('scripts/licenses/'+notice+'.txt','utf8').replace(/[ \t]+$/gm,'').trim()+'\n');
+]) parts.push(name+'\n\n'+lf('scripts/licenses/'+notice+'.txt').replace(/[ \t]+$/gm,'').trim()+'\n');
 
 // These adapters, media and model notices live with the files that use them.
 // Keep their original copies as well as a copy in the credits linked from Settings.
@@ -76,7 +77,7 @@ for (const [name, file] of [
   ['Voice enrollment adapter (MIT), adapted from https://github.com/elevenlabs/elevenlabs-js/tree/cfba5ca6583732b45c6ead07b4ba9496765a53d7/src/api/resources/voices', 'licenses/voice-lab.txt'],
   ['Speaker detection (MIT), https://huggingface.co/onnx-community/pyannote-segmentation-3.0/tree/733a93b6473d019a773298e08cefa686894b1854', 'pyannote.LICENSE.txt'],
 ]) {
-  const terms = readFileSync('apps/web/public/' + file, 'utf8').trim();
+  const terms = lf('apps/web/public/' + file).trim();
   parts.push(name + '\n\n' + terms + '\n');
 }
 // Minification can strip source comments. Copy just the notice blocks,
@@ -86,7 +87,7 @@ for (const [file, pattern] of [
   ['src/editor/course/pipwerks.js', /^\/\*[\s\S]*?\*\//],
   ['public/icons/github.svg', /^<!--[\s\S]*?-->/],
 ]) {
-  const notice = readFileSync('apps/web/' + file, 'utf8').match(pattern)?.[0];
+  const notice = lf('apps/web/' + file).match(pattern)?.[0];
   if (!notice?.includes('Copyright') || !notice.includes('THE SOFTWARE IS PROVIDED')) {
     throw Error('Review the embedded notice in ' + file);
   }
@@ -97,23 +98,23 @@ for (const [file, pattern] of [
 const commonPackages = Object.entries(lock)
   .filter(([path]) => path.endsWith('/onnxruntime-common'))
   .map(([, entry]) => 'onnxruntime-common ' + entry.version + ' (' + entry.license + ')');
-const revision = readFileSync('node_modules/onnxruntime-web/__commit.txt', 'utf8').trim();
+const revision = lf('node_modules/onnxruntime-web/__commit.txt').trim();
 const source = 'https://github.com/microsoft/onnxruntime/blob/' + revision + '/ThirdPartyNotices.txt';
-parts.push([...commonPackages, '', readFileSync('scripts/licenses/onnxruntime.txt', 'utf8').trim(), ''].join('\n'));
+parts.push([...commonPackages, '', lf('scripts/licenses/onnxruntime.txt').trim(), ''].join('\n'));
 parts.push('Microsoft ONNX Runtime consolidated notices for all builds\n' + source + '\n\n' +
-  readFileSync('scripts/licenses/onnxruntime-third-party.txt', 'utf8'));
+  lf('scripts/licenses/onnxruntime-third-party.txt'));
 const text = `This page includes the following work by other people.
 For the FreeCut editor and Mediabunny sources, see timeline/notices.txt in the site distribution.
 
-${readFileSync('scripts/licenses/media-and-models.txt', 'utf8').trim()}
+${lf('scripts/licenses/media-and-models.txt').trim()}
 
-${readFileSync('runtime/workflows/LICENSE-Fuobe.txt', 'utf8').trim()}
+${lf('runtime/workflows/LICENSE-Fuobe.txt').trim()}
 
 ${'-'.repeat(72)}
 
 ${parts.join(`\n${'-'.repeat(72)}\n\n`)}`;
 if (process.argv.includes('--check')) {
-  let now = ''; try { now = readFileSync(OUT, 'utf8'); } catch { /* reported below */ }
+  let now = ''; try { now = lf(OUT); } catch { /* reported below */ }
   if (now !== text) { console.error('Third-party notices are out of date. Run: npm run notices'); process.exit(1); }
   console.log('Third-party notices OK');
 } else { mkdirSync(dirname(OUT), { recursive: true }); writeFileSync(OUT, text); console.log(`Wrote ${OUT}`); }

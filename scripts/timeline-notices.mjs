@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { auditPackages } from './license-policy.mjs';
 
 const editor = fileURLToPath(new URL('../vendor/freecut/', import.meta.url));
-const read = file => readFileSync(join(editor, file), 'utf8');
+const read = file => readFileSync(join(editor, file), 'utf8').replaceAll('\r\n', '\n');
 const manifest = file => JSON.parse(read(file));
 
 // These MIT releases declare their licence but omit its text in the tarball.
@@ -33,7 +33,7 @@ function licenceText(path, title, license) {
     const [file, revision] = copy;
     const [owner, repo, commit] = revision.split('/');
     texts.push('https://github.com/' + owner + '/' + repo + '/blob/' + commit + '/LICENSE',
-      readFileSync(new URL('./licenses/' + file + '.txt', import.meta.url), 'utf8').trim());
+      readFileSync(new URL('./licenses/' + file + '.txt', import.meta.url), 'utf8').replaceAll('\r\n', '\n').trim());
   }
   if (texts.some(text => !text)) throw Error('Empty notice for ' + title);
   return texts.join('\n\n');

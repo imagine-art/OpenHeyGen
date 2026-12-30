@@ -63,7 +63,7 @@ function dependencies(packages, roots, browser = false) {
 export function auditPackages(packages, target, notices = '') {
   const web = target === 'browser';
   const timeline = target === 'timeline';
-  const lines = new Set(notices.split('\n'));
+  const lines = new Set(notices.replaceAll('\r\n', '\n').split('\n'));
   const workerRoots = Object.keys(packages).filter(path => browserWorkers.has(path.split('node_modules/').at(-1)));
   const browser = web && packages['apps/web'] && dependencies(packages, ['apps/web', ...workerRoots], true);
   const server = browser && dependencies(packages, ['', 'apps/runner']);
