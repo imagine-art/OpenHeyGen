@@ -168,20 +168,78 @@ export async function episodeProject(store: StudioStore, episode: Episode, signa
   return project;
 }
 
+type Turn = { speaker: 0 | 1; text: string };
+
+/** Keep generated takes aligned across turn insertions, deletions, and reorderings. */
+function preserveTakes(
+  before: Turn[],
+  after: Turn[],
+  previous: Record<number, SceneTake>,
+  beforeCast: [Speaker, Speaker],
+  afterCast: [Speaker, Speaker],
+): Record<number, SceneTake> {
+  const m = before.length, n = after.length;
+  const cols = n + 1;
+  const dp = new Uint16Array((m + 1) * cols);
+  const same = (a: Turn, b: Turn) => a.speaker === b.speaker && a.text === b.text;
+  for (let i = m - 1; i >= 0; i--) {
+    for (let j = n - 1; j >= 0; j--) {
+      dp[i * cols + j] = same(before[i]!, after[j]!)
+        ? dp[(i + 1) * cols + (j + 1)]! + 1
+        : Math.max(dp[(i + 1) * cols + j]!, dp[i * cols + (j + 1)]!);
+    }
+  }
+  const takes: Record<number, SceneTake> = {};
+  const usedBefore = new Set<number>();
+  const matchedAfter = new Set<number>();
+  // Pass 1: preserve relative order via the longest common subsequence of turns.
+  for (let i = 0, j = 0; i < m && j < n;) {
+    const a = before[i]!, b = after[j]!;
+    if (same(a, b) && dp[i * cols + j] === dp[(i + 1) * cols + (j + 1)]! + 1) {
+      const take = previous[i];
+      if (take && beforeCast[a.speaker] === afterCast[b.speaker]) {
+        takes[j] = take;
+        usedBefore.add(i);
+      }
+      matchedAfter.add(j);
+      i++;
+      j++;
+    } else if (dp[(i + 1) * cols + j]! >= dp[i * cols + (j + 1)]!) {
+      i++;
+    } else {
+      j++;
+    }
+  }
+  // Pass 2: carry over takes for unchanged turns that were moved or reordered.
+  const leftover = new Map<string, number[]>();
+  for (let i = 0; i < m; i++) {
+    if (usedBefore.has(i) || !previous[i]) continue;
+    const turn = before[i]!;
+    if (beforeCast[turn.speaker] !== afterCast[turn.speaker]) continue;
+    const key = turn.speaker + '\0' + turn.text;
+    const queue = leftover.get(key);
+    if (queue) queue.push(i);
+    else leftover.set(key, [i]);
+  }
+  for (let j = 0; j < n; j++) {
+    if (matchedAfter.has(j)) continue;
+    const turn = after[j]!;
+    const key = turn.speaker + '\0' + turn.text;
+    const index = leftover.get(key)?.shift();
+    if (index !== undefined) takes[j] = previous[index]!;
+  }
+  return takes;
+}
+
 export function updateEpisode(episode: Episode, patch: Partial<Episode>): Episode {
   const next = { ...episode, ...patch };
   if (episode.script !== next.script || episode.cast !== next.cast) next.audioAssetId = undefined;
   if (!episode.takes || !Object.keys(episode.takes).length || patch.takes) return next;
-  const takes: Record<number, SceneTake> = {};
+  let takes: Record<number, SceneTake> = {};
   if (next.quality === episode.quality && next.scene === episode.scene) {
     if (next.script === episode.script && next.cast === episode.cast) return next;
     try {
-      const before = turns(episode.script), after = turns(next.script);
-      after.forEach((line, i) => {
-        const take = episode.takes?.[i];
-        if (take && line.text === before[i]?.text && line.speaker === before[i]?.speaker &&
-            episode.cast[line.speaker] === next.cast[line.speaker]) takes[i] = take;
-      });
+      takes = preserveTakes(turns(episode.script), turns(next.script), episode.takes, episode.cast, next.cast);
     } catch { /* Undo restores the previous take while the script is incomplete. */ }
   }
   return { ...next, takes };

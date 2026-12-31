@@ -32,6 +32,53 @@ it('keeps unaffected takes, moves cast and sets camera, portrait, language and b
   expect(updateEpisode(episode,{layout:'16:9 Wide'}).takes).toEqual(episode.takes);
   expect(updateEpisode(episode,{quality:'480p'}).takes).toEqual({});
 });
+it('preserves paid takes when turns are inserted, deleted, reordered, or duplicated', () => {
+  const takeA = { ...take, inputHash: 'hash-a', createdAt: 101 };
+  const takeB = { ...take, inputHash: 'hash-b', createdAt: 102 };
+  const takeC = { ...take, inputHash: 'hash-c', createdAt: 103 };
+  const multi: Episode = {
+    ...episode,
+    script: 'Host: Intro.\nGuest: Main point.\nHost: Closing.',
+    takes: { 0: takeA, 1: takeB, 2: takeC },
+  };
+  // Inserting a turn at the start shifts every existing take forward.
+  const prepended = updateEpisode(multi, {
+    script: 'Guest: Teaser.\nHost: Intro.\nGuest: Main point.\nHost: Closing.',
+  });
+  expect(prepended.takes).toEqual({ 1: takeA, 2: takeB, 3: takeC });
+
+  // Deleting an earlier turn shifts remaining takes down cleanly.
+  const deleted = updateEpisode(multi, {
+    script: 'Guest: Main point.\nHost: Closing.',
+  });
+  expect(deleted.takes).toEqual({ 0: takeB, 1: takeC });
+
+  // Reordering turns keeps each take attached to its matching speaker and text.
+  const reordered = updateEpisode(multi, {
+    script: 'Host: Closing.\nHost: Intro.\nGuest: Main point.',
+  });
+  expect(reordered.takes).toEqual({ 0: takeC, 1: takeA, 2: takeB });
+
+  // Duplicate lines keep distinct takes in order and do not clone a take onto a new duplicate.
+  const dupBase: Episode = {
+    ...episode,
+    script: 'Host: Right.\nGuest: Next.\nHost: Right.',
+    takes: { 0: takeA, 1: takeB, 2: takeC },
+  };
+  expect(updateEpisode(dupBase, { script: 'Host: Right.\nHost: Right.' }).takes).toEqual({ 0: takeA, 1: takeC });
+  const addedDup = updateEpisode(
+    { ...episode, script: 'Host: Right.', takes: { 0: takeA } },
+    { script: 'Host: Right.\nHost: Right.' },
+  );
+  expect(Object.values(addedDup.takes ?? {})).toEqual([takeA]);
+
+  // Changing only Guest's cast while inserting a turn preserves Host's shifted takes and drops Guest's.
+  const guestChanged = updateEpisode(multi, {
+    cast: [episode.cast[0], { ...episode.cast[1], id: 'c' }],
+    script: 'Host: New opener.\nHost: Intro.\nGuest: Main point.\nHost: Closing.',
+  });
+  expect(guestChanged.takes).toEqual({ 1: takeA, 3: takeC });
+});
 it('does not fetch an imported guest reference and does not retain a photo after withdrawal',async()=>{
   const raw=await openStore('guest-access');
   const store=withGuestPortraits(raw);
