@@ -33,6 +33,9 @@ async function isoTimes(bytes: ArrayBuffer): Promise<MediaTimes> {
   return align(times, first, !!audio);
 }
 
+// Browsers record clusters without a size. Such a cluster lasts until the next element of the segment.
+const SEGMENT_PARTS = new Set([0x1f43b675,0x1c53bb6b,0x1254c367,0x1549a966,0x1654ae6b,0x114d9b74,0x1941a469,0x1043a770]);
+
 // Only read the EBML element boundaries, track types and block timestamps. Skip encoded frame bytes.
 function webmTimes(data: Uint8Array): MediaTimes {
   let p = 0, scale = 0.001, cluster = 0, firstAudio: number | undefined;
@@ -53,7 +56,7 @@ function webmTimes(data: Uint8Array): MediaTimes {
     while (p<end) n=n*256+data[p++]!;
     return n;
   }
-  function walk(limit: number, depth: number) {
+  function walk(limit: number, depth: number, openCluster = false) {
     if (depth>8) throw Error('Nested metadata');
     let track=0, type=0;
     while (p<limit) {
@@ -61,8 +64,14 @@ function webmTimes(data: Uint8Array): MediaTimes {
       const element=readWebmElement(data,p);
       if (!element || element.dataAt>limit) throw Error('Missing metadata');
       const {id,dataAt,size,unknown}=element;
+      if (openCluster && SEGMENT_PARTS.has(id)) return;
       p=dataAt;
       const end=unknown ? limit : Math.min(limit,p+size);
+      if (id===0x1f43b675 && unknown) {
+        // Leaves p at the element that ended the cluster.
+        walk(limit,depth+1,true);
+        continue;
+      }
       if (id===0x18538067 || id===0x1549a966 || id===0x1654ae6b || id===0xae ||
           id===0x1f43b675 || id===0xa0) walk(end,depth+1);
       else if (id===0x2ad7b1) scale=number(end)/1e9;

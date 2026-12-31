@@ -43,6 +43,22 @@ test('WebM block timestamps include negative relative time and a delayed audio t
   expect(mono[10]).toBe(0);
 });
 
+test('a long browser recording keeps every frame time, although its clusters have no size', async()=>{
+  const track=(n:number)=>element([0xae],[...number(0xd7,n),...number(0x83,n)]);
+  const block=(track:number,t:number)=>element([0xa3],[0x80+track,t>>8&255,t&255,0x80,0]);
+  const open=[0x01,0xff,0xff,0xff,0xff,0xff,0xff,0xff];
+  const seconds=Array.from({length:40},(_,i)=>i);
+  // MediaRecorder starts a new cluster every few seconds and never goes back to write its length.
+  const clusters=seconds.flatMap(s=>[...cluster,...open,...element([0xe7],[s*1000>>8,s*1000&255]),
+    ...block(1,0),...block(2,20),...block(1,500)]);
+  const cues=element([0x1c,0x53,0xbb,0x6b],[]);
+  const data=[...header,...segment,...open,...element([0x16,0x54,0xae,0x6b],[...track(1),...track(2)]),...clusters,...cues];
+  const times=await mediaTimes(new Uint8Array(data).buffer);
+  expect(times.hasAudio).toBe(true);
+  expect(times.audioStart).toBeCloseTo(.02);
+  expect(times.frames.map(t=>Math.round(t*1000))).toEqual(seconds.flatMap(s=>[s*1000,s*1000+500]));
+});
+
 test('variable source timing keeps its first partial frame and removes duplicates after trim',()=>{
   const result=trimTimes([0,.042,.092,.16,.16,.4,.7],.07,.4,2);
   expect(result).toHaveLength(3);
