@@ -28,6 +28,16 @@ test('writes numbers, money, dates and times in words', () => {
   says('-5°C, 1/2 cup, 2½ cups, 10–20%, 5 km/h, 1 kg, 16 GB, $15/month', 'minus five degrees Celsius, one half cup, two and a half cups, ten to twenty percent, five kilometers per hour, one kilogram, sixteen gigabytes, fifteen dollars per month');
 });
 
+test('reads mixed fractions, seconds, versions and short telephone numbers the way they are said', () => {
+  says('Add 1 1/2 cups and 2 3/4 spoons, not 1/2 or 10 / 2.', 'Add one and a half cups and two and three quarters spoons, not one half or ten over two.');
+  says('Wait 30s, 45s, 10s or 1m 20s, then 2m 5s.', 'Wait thirty seconds, forty five seconds, ten seconds or one minute twenty seconds, then two minutes five seconds.');
+  says("The 80s, the 1990s, her 30s and an iPhone 5s", 'The eighties, the nineteen nineties, her thirties and an iPhone five s');
+  says('Call 555-1234 or call us at 555-9876.', 'Call five five five, one two three four or call us at five five five, nine eight seven six.');
+  says('Write 500-1500 words.', 'Write five hundred to fifteen hundred words.');
+  says('Get v2.0.1 or v3.5 for $.50 or £.05', 'Get version two point zero point one or version three point five for fifty cents or five pence');
+  says('60 miles/hour, 5 m/s, 1 m/s, a 50/50 split', 'sixty miles per hour, five meters per second, one meter per second, a fifty fifty split');
+});
+
 test('keeps the sense of a dash beside a number', () => {
   says('3-5pm, 9am-5pm, 10:00-12:00, 10:15 - 11:45', "three to five ^PM, nine ^AM to five ^PM, ten o'clock to twelve o'clock, ten fifteen to eleven forty five");
   says('May 4-6, Dec. 26–28, 5kg-10kg, 1995-2009', 'May fourth to sixth, December twenty sixth to twenty eighth, five kilograms to ten kilograms, nineteen ninety five to two thousand nine');

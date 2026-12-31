@@ -54,7 +54,7 @@ const SIZES = { k: 'thousand', m: 'million', mn: 'million', b: 'billion', bn: 'b
 const UNITS = {
   mm: 'millimeter', cm: 'centimeter', km: 'kilometer', mg: 'milligram', kg: 'kilogram', ml: 'milliliter', mL: 'milliliter', ft: 'foot', lb: 'pound', lbs: 'pound', oz: 'ounce',
   KB: 'kilobyte', MB: 'megabyte', GB: 'gigabyte', TB: 'terabyte', Hz: 'hertz', kHz: 'kilohertz', MHz: 'megahertz', GHz: 'gigahertz', kW: 'kilowatt', kWh: 'kilowatt hour', ms: 'millisecond',
-  mph: 'mile per hour', 'km/h': 'kilometer per hour', kph: 'kilometer per hour', fps: 'frame per second', hrs: 'hour', hr: 'hour', mins: 'minute', min: 'minute', secs: 'second', sec: 'second',
+  'm/s': 'meter per second', mph: 'mile per hour', 'km/h': 'kilometer per hour', kph: 'kilometer per hour', fps: 'frame per second', hrs: 'hour', hr: 'hour', mins: 'minute', min: 'minute', secs: 'second', sec: 'second',
 };
 const units = (one) => one === 'hertz' || one.endsWith('hertz') ? one : one === 'foot' ? 'feet' : one.replace(/^\w+/, plural).replace(/^kilowatts hour/, 'kilowatt hours');
 const SHORT = [
@@ -119,7 +119,10 @@ const RULES = [
   [re`\b${MONTH} (\d{1,2})(?:st|nd|rd|th)?\b(?![\d:%]|[.,]\d)`(), (_, m, d) => `${m} ${ordinal(d)}`],
   [re`\b(\d{1,2})(?:st|nd|rd|th)? (?:of )?${MONTH}\b`(), (_, d, m) => `${ordinal(d)} of ${m}`],
   [/(?<![\w/])(\d{1,2})\/(\d{1,2})\/(\d{4}|\d\d)(?![\w/])/g, (_, a, b, y) => `${cardinal(a)} slash ${cardinal(b)} slash ${y.length === 4 ? year(y) : cardinal(y)}`],
+  [/\bv(?=\d+\.\d)/gi, 'version '],
   // Telephone numbers, digit by digit with a short stop between the groups
+  // Three and four digits alone can also be a range, so the words before them decide.
+  [/\b((?:call|dial|phone|tel|telephone|text|ring)(?: (?:us|me|now|at|on|number))*\.?:? )(\d{3})[ -](\d{4})(?![\w-])/gi, (_, before, a, b) => `${before}${digits(a)}, ${digits(b)}`],
   [/(?<![\w-])(\+\d{1,3}[ -])?\(?(\d{3})\)?[ -](\d{3})[ -](\d{4})(?![\w-])/g, (_, code, ...groups) => `${code ? `plus ${digits(code.replace(/\D/g, ''))}, ` : ''}${groups.slice(0, 3).map(digits).join(', ')}`],
   [/(?<![\w-])\+(\d{1,3}(?:[ -]\d{2,}){1,4}|\d{8,15})(?![\w-])/g, (_, s) => `plus ${s.split(/[ -]/).map(digits).join(', ')}`],
   [/(?<![\w-])(0\d{2,4})[ -](\d{6,8})(?![\w-])/g, (_, a, b) => `${digits(a)}, ${digits(b)}`],
@@ -133,24 +136,30 @@ const RULES = [
   [/(?<![\d:])(\d+):(\d+)(?![\d:])/g, '$1 to $2'],
 
   // Money
+  [/([$£€₹¥]) ?(?=\.\d)/g, '$10'],
   [/\b(?:Rs\.?|INR) ?(?=\d)/g, '₹'], [/\b(US|A|C|CA|S|HK|NZ)\$(?=\d)/g, (_, c) => `${spell(c)} $`],
   [re`([$£€₹¥]) ?(${N}) ?[-–—] ?[$£€₹¥]? ?(?=(?:${N}))`(), (_, sign, from) => `${number(from)} to ${sign}`],
   [re`([$£€₹¥]) ?(${N})(?: ?(k|mn?|bn?|tn)\b| (hundred|thousand|million|billion|trillion|lakh|crore)\b)?`('gi'), (_, sign, n, short, long) => money(sign, n, short ? SIZES[short.toLowerCase()] : long)],
   [re`(${N}) ?([£€₹]|\$(?!\d))`(), (_, n, sign) => money(sign, n)],
 
   // Shares, temperatures, ranges and signs beside numbers
+  [/(?<![\w./,-])(\d{1,3}) (\d)\/(\d)(?![\w/]|\.\d)/g, (all, n, a, b) => PARTS[b] && Number(a) && Number(a) < Number(b) ? `${n} and ${fraction(a, b).replace(/^one half$/, 'a half')}` : all],
   [/(\d) ?([½¼¾⅓⅔⅛⅜⅝⅞⅕])/g, (_, n, f) => `${n} and ${fraction(...FRACTIONS[f].split('/')).replace(/^one half$/, 'a half')}`], [/[½¼¾⅓⅔⅛⅜⅝⅞⅕]/g, (f) => fraction(...FRACTIONS[f].split('/'))],
   [/(\d)' ?(\d{1,2})(?:"|'')/g, '$1 foot $2'], [/^([^"]*\d)"(?=[^"]*$)/g, '$1 inch'],
   [/([A-Za-z\d)])²/g, '$1 squared'], [/([A-Za-z\d)])³/g, '$1 cubed'],
   [/(\d) ?° ?([CF])\b/g, (_, n, c) => `${n} degrees ${c === 'C' ? 'Celsius' : 'Fahrenheit'}`],
-  [/\b24\/7\b/g, 'twenty four seven'],
+  [/\b24\/7\b/g, 'twenty four seven'], [/\b50\/50\b/g, 'fifty fifty'],
   [/(?<=\d) ?(%?) ?[-–—] ?(?=[-−]?\d)/g, (_, p) => `${p && ' percent'} to `],
   [/(?<!\w)# ?(?=\d)/g, 'number '], [/(?<!\w)#(?=\p{L})/gu, 'hashtag '], [/\b([A-G])#(?!\w)/g, (_, c) => `${spell(c)} sharp`],
   [/(?<![\w)])[-−–](?=\.?\d)/g, 'minus '], [/~ ?(?=\d)/g, 'about '],
   [/(?<=\d) ?[*xX] ?(?=\d)/g, ' times '], [/(?<=\d)x\b/g, ' times'],
-  [/(?<![\w./])(\d{1,3})\/(\d{1,3})(?![\w/]|\.\d)/g, (_, a, b) => Number(b) ? fraction(a, b) : `${cardinal(a)} over zero`],
+  [/(?<![\w./])(\d{1,3}) ?\/ ?(\d{1,3})(?![\w/]|\.\d)/g, (_, a, b) => Number(b) ? fraction(a, b) : `${cardinal(a)} over zero`],
   [re`(?<![\w.])(${N}) ?(${Object.keys(UNITS).sort((a, b) => b.length - a.length).join('|')})\b(?!/)`(), (_, n, u) => `${number(n)} ${n === '1' ? UNITS[u] : units(UNITS[u])}`],
-  [/(?<=(?:second|minute|hour|day|week|month|year|person|user|dollars?|euros?|pounds?|rupees?|\d)) ?\/ ?(?=[a-z]{3})/g, ' per '],
+  [/(?<=(?:second|minute|hour|day|week|month|year|person|user|(?:mile|meter|kilometer|word|frame)s?|dollars?|euros?|pounds?|rupees?|\d)) ?\/ ?(?=[a-z]{3})/g, ' per '],
+
+  // Seconds. "The 80s" is a decade, so a whole ten only counts after minutes, or after a word that measures time.
+  [/\b(\d+) ?m ?([1-5]?\d) ?s\b/g, (_, m, n) => `${number(m)} ${m === '1' ? 'minute' : 'minutes'} ${number(n)} ${n === '1' ? 'second' : 'seconds'}`],
+  [/\b(?:(\d[1-9]|10)|(?<=\b(?:for|after|within|every|wait|lasts?) )(\d0))s\b/gi, (_, a, b) => `${number(a ?? b)} seconds`],
 
   // What is left of the numbers
   [/\b(\d\d(?:\d\d)?)'?s\b/g, (_, n) => plural(n.length === 4 ? year(n) : cardinal(n))],
