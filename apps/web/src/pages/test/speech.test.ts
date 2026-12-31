@@ -23,6 +23,18 @@ test('word timing joins sentences, clips open-ended words and round-trips throug
   expect(toCues([], 2)).toEqual([]);
   expect(() => readTimed('1\n00:00:15,000 --> 00:00:16,000\nOops', 'clip.srt', 2)).toThrow();
 });
+test.each([
+  ['English', ['It', ' works.', ' Try', ' it'], ['It works.', 'Try it']],
+  ['decimals', ['Version', ' 3.5', ' works'], ['Version 3.5 works']],
+  ['Japanese number', ['価格', 'は', '３', '．', '５', '円'], ['価格は３．５円']],
+  ['Chinese', ['好', '。', '对', '！'], ['好。', '对！']],
+  ['Urdu', ['یہ', ' ہے۔', ' اب', ' چلو'], ['یہ ہے۔', 'اب چلو']],
+  ['Arabic', ['كيف', ' حالك؟', ' أنا', ' بخير'], ['كيف حالك؟', 'أنا بخير']],
+  ['Hindi', ['यह', ' है', '।', ' अब', ' चलो॥', ' फिर'], ['यह है।', 'अब चलो॥', 'फिर']],
+])('a caption stops where the sentence does: %s', (_name, words, lines) => {
+  const rows = toCues(words.map((text, i) => ({ text, timestamp: [i * .3, (i + 1) * .3] })), 3);
+  expect(rows.map((row) => row.text)).toEqual(lines);
+});
 test('saved HTML provides local color and font suggestions, without injecting scripts', () => {
   const sample = readBrand(
     '<title>Brand</title><style>body{font-family:Georgia;color:#abc}</style><img alt="logo" src="/logo.png"><script>document.title="No"</script>',

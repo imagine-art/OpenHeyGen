@@ -107,7 +107,7 @@ export function extractNotes(text: string, extract: Extractor = summarize) {
   for (const paragraph of paragraphs) {
     const lines = paragraph.split('\n').map(line=>line.replace(/^\s*[-*+]\s+/, '').trim()).filter(Boolean);
     const first = lines[0] ?? '';
-    if (/^#{1,6}\s/.test(first) || (lines.length > 1 && first.length < 70 && !/[.!?。！？]$/.test(first) && !/^[-*+]\s/.test(paragraph))) {
+    if (/^#{1,6}\s/.test(first) || (lines.length > 1 && first.length < 70 && !/[.!?。！？؟۔।॥]$/.test(first) && !/^[-*+]\s/.test(paragraph))) {
       heading = lines.shift()!.replace(/^#{1,6}\s+/, '');
     }
     const parts = lines.flatMap(splitSentences);

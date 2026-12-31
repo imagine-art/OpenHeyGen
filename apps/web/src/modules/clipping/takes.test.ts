@@ -22,3 +22,12 @@ test('cut and restore a whole timed word without mutating the source or moving t
   expect(()=>shotTimeline({...shot,removed:new Set([0,1,2])},2)).toThrow();
   expect(timedWords([{text:'Here',timestamp:[.1,null]},{text:'now',timestamp:[.3,.8]}],1)[0]?.end).toBe(.3);
 });
+test.each([
+  ['English',['It','works','.','Try','it'],['It works.','Try it']],
+  ['Urdu',['یہ','ہے','۔','اب','،','چلو'],['یہ ہے۔','اب، چلو']],
+  ['Arabic',['كيف','حالك؟','أنا','بخير'],['كيف حالك؟','أنا بخير']],
+  ['Hindi',['यह','है','।','अब','चलो॥','फिर'],['यह है।','अब चलो॥','फिर']],
+])('phrases end with the sentence and keep its marks attached: %s',(_name,spoken,lines)=>{
+  const row=spoken.map((text,i)=>({text,start:i*.3,end:(i+1)*.3}));
+  expect(phrases(row,new Set()).map(p=>p.text)).toEqual(lines);
+});

@@ -161,6 +161,35 @@ describe('scripts', () => {
     const subtitles = Array.from({ length: 30 }, (_, i) => `00:${10 + i}.000 --> 00:${11 + i}.000\n${sentence}`);
     expect(parseScript(subtitles.join('\n\n'), 'a.vtt').length).toBeGreaterThan(1);
   });
+  it.each([
+    ['English', 'The river is wide and the boats are slow today. ', '.'],
+    ['Urdu', 'یہ دریا بہت چوڑا ہے اور کشتیاں آہستہ چلتی ہیں۔ ', '۔'],
+    ['Urdu without spaces after the mark', 'یہ دریا بہت چوڑا ہے اور کشتیاں آہستہ چلتی ہیں۔', '۔'],
+    ['Arabic questions', 'هل النهر واسع والقوارب بطيئة في هذا اليوم الجميل؟ ', '؟'],
+    ['Hindi', 'यह नदी बहुत चौड़ी है और नावें धीरे चलती हैं। ', '।'],
+    ['Hindi verse', 'यह नदी बहुत चौड़ी है और नावें धीरे चलती हैं॥ ', '॥'],
+  ])('divides a long subtitle into scenes at sentence ends: %s', (_name, sentence, mark) => {
+    const text = sentence.repeat(30).trim();
+    const scenes = parseScript(`1\n00:00:00,000 --> 00:05:00,000\n${text}`, 'a.srt');
+    expect(scenes.length).toBeGreaterThanOrEqual(4);
+    expect(scenes.every((scene) => scene.endsWith(mark))).toBe(true);
+    expect(scenes.join('').replace(/\s/g, '')).toBe(text.replace(/\s/g, ''));
+  });
+  it('keeps closing quotes with an Urdu, Arabic or Hindi sentence', () => {
+    expect(chunkSentences('اس نے کہا ”چلو۔” پھر وہ گیا۔', 4)).toEqual(['اس نے کہا ”چلو۔”', 'پھر وہ گیا۔']);
+    expect(chunkSentences('قال «هل نذهب؟» ثم خرج.', 3)).toEqual(['قال «هل نذهب؟»', 'ثم خرج.']);
+    expect(chunkSentences('उसने कहा "चलो।" फिर वह गया।', 3)).toEqual(['उसने कहा "चलो।"', 'फिर वह गया।']);
+  });
+  it('divides mixed languages, and keeps runs of marks together', () => {
+    expect(chunkSentences('Hello there. یہ کیا ہے؟! चलो। 好。', 1)).toEqual(['Hello there.', 'یہ کیا ہے؟!', 'चलो।', '好。']);
+    expect(chunkSentences('۔؟।॥', 1)).toEqual(['۔؟।॥']);
+  });
+  it('never splits a number at an Urdu or full-width full stop', () => {
+    // The scene limit falls inside the number, so a break at its mark would show.
+    for (const number of ['3۔5', '۳۔۵']) expect(chunkSentences(`قیمت ${number}`, 1)).toEqual([`قیمت ${number}`]);
+    expect(chunkSentences('یہ 2024۔ پھر چلو۔', 2)).toEqual(['یہ 2024۔', 'پھر چلو۔']);
+    expect(chunkSentences('製品Ｎｏ．１です。', 2)).toEqual(['製品Ｎｏ．１です。']);
+  });
   it('reads subtitle character codes as characters', () => {
     expect(parseScript('WEBVTT\n\n00:01.000 --> 00:02.000\nTom &amp; Jerry&nbsp;&#39;live&#x27; &lt;now&gt; &unknown;', 'a.vtt')).toEqual(["Tom & Jerry 'live' <now> &unknown;"]);
   });
@@ -168,6 +197,12 @@ describe('scripts', () => {
     expect(parseScript('See [our guide](https://example.com/a_(b)) today. ![logo](logo.png)', 'a.md')).toEqual(['See our guide today.']);
   });
   it('makes a title', () => { expect(titleFrom('  Hello there, everyone.\nMore')).toBe('Hello there, everyone'); expect(titleFrom('')).toBe('Untitled Video'); });
+  it('leaves the last mark out of an Urdu, Arabic or Hindi title', () => {
+    expect(titleFrom('آج موسم اچھا ہے۔')).toBe('آج موسم اچھا ہے');
+    expect(titleFrom('كيف حالك؟')).toBe('كيف حالك');
+    expect(titleFrom('आज मौसम अच्छा है।')).toBe('आज मौसम अच्छा है');
+    expect(titleFrom('۔؟')).toBe('Untitled Video');
+  });
 });
 
 it('needs a choice and a tick for consent', () => {

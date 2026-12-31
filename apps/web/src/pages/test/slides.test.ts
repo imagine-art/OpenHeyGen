@@ -33,6 +33,14 @@ test('the full stop of a title, an initial, "e.g." or "No. 1" does not end a sen
   expect(splitSentences('Is it safe? No. We must act.')).toEqual(['Is it safe?','No.','We must act.']);
   expect(extractNotes('Meet Dr. Smith today. He knows tea well.').slides[0]!.heading).toContain('Dr. Smith');
 });
+test('a first line that ends a sentence is narrated, not taken as a heading',()=>{
+  for (const [first,second] of [
+    ['The river is wide.','The boats are slow today.'],['今天天气很好。','我们一起去公园散步，然后回家吃饭，晚上再看一部电影。'],
+    ['دریا بہت چوڑا ہے۔','کشتیاں آہستہ چلتی ہیں۔'],['هل النهر واسع؟','القوارب بطيئة اليوم.'],['नदी बहुत चौड़ी है।','नावें धीरे चलती हैं।'],
+  ]) expect(extractNotes(first+'\n'+second).slides[0]!.script).toBe(first+' '+second);
+  const card=extractNotes('دریا\nدریا بہت چوڑا ہے۔ کشتیاں آہستہ چلتی ہیں۔').slides[0]!;
+  expect(card).toMatchObject({heading:'دریا',script:'دریا بہت چوڑا ہے۔ کشتیاں آہستہ چلتی ہیں۔'});
+});
 test('PDF review retains the rendered image and permits new narration',()=>{
   const picture=new Blob(['sample']);
   const card=importSlide({text:'',script:'a',picture,page:true});
