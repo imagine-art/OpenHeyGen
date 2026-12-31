@@ -168,6 +168,7 @@ describe('scripts', () => {
     expect(parseScript('See [our guide](https://example.com/a_(b)) today. ![logo](logo.png)', 'a.md')).toEqual(['See our guide today.']);
   });
   it('makes a title', () => { expect(titleFrom('  Hello there, everyone.\nMore')).toBe('Hello there, everyone'); expect(titleFrom('')).toBe('Untitled Video'); });
+  it('keeps a whole emoji in a title or leaves it out', () => { expect(titleFrom(`${'a'.repeat(59)}😀 more`)).toBe('a'.repeat(59)); });
 });
 
 it('needs a choice and a tick for consent', () => {

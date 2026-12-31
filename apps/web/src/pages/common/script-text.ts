@@ -1,5 +1,5 @@
 /** Turns pasted text and script files into one script per scene. */
-import { tokenize } from '@openheygen/studio-core';
+import { tokenize, truncate } from '@openheygen/studio-core';
 
 const WORDS_PER_SCENE = 70;
 /** A full stop ends a sentence only before a space, so "3.5" and "example.com" stay whole. Full-width marks need none. */
@@ -40,6 +40,6 @@ export function parseScript(text: string, name = ''): string[] {
 export function titleFrom(text: string): string {
   const line = text.trim().split('\n')[0] ?? '';
   const words = line.split(/\s+/).filter(Boolean);
-  const title = words.slice(0, 8).join(' ').slice(0, 60).replace(/[.,;:!?]+$/, '');
+  const title = truncate(words.slice(0, 8).join(' '), 60).replace(/[.,;:!?]+$/, '');
   return title || 'Untitled Video';
 }

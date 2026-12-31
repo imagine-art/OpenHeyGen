@@ -11,6 +11,12 @@ export interface Token { text: string; spaceBefore: boolean; offset: number }
 /** Characters as a reader sees them, so emoji and accents are never cut in half. */
 export function graphemes(text: string): string[] { return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), (s) => s.segment); }
 
+/** The start of the text, at most `max` UTF-16 units long and ending on a whole character. */
+export function truncate(text: string, max: number): string {
+  if (text.length <= max) return text;
+  return text.slice(0, new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text).containing(max)!.index);
+}
+
 export function tokenize(text: string): Token[] {
   const out: Token[] = [];
   for (const { 0: piece, index } of text.matchAll(/\S+/gu)) {
