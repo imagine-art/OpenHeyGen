@@ -14,6 +14,22 @@ test('voice tags move the crop on cue boundaries and phrase ranks respond to key
   expect(highlights(rows,'wave',2,2)[0]?.start).toBe(.5);
   expect(highlights(rows,'wave',45,45,30)[0]?.end).toBe(30.5);
 });
+test.each([
+  ['a class on the tag','<v.loud.first Ali Khan>Hello','Ali Khan'],
+  ['an apostrophe',"<v Pat O'Brien>Hello</v>","Pat O'Brien"],
+  ['other marks','<v Q&amp;A: Host (London)>Hello','Q&A: Host (London)'],
+  ['a dash before the tag','- <v Ann>Hello','Ann'],
+  ['vowel signs','<v प्रिया>Hello','प्रिया'],
+  ['a prefix with vowel signs','प्रिया: Hello','प्रिया'],
+])('a speaker name is kept out of the caption: %s',(_name,line,speaker)=>{
+  expect(importWords('WEBVTT\n\n00:00.000 --> 00:01.000\n'+line,1)).toEqual([{start:0,end:1,text:'Hello',speaker}]);
+});
+test('words before a colon stay in the caption, and a second voice in a cue is shown',()=>{
+  const read=(line:string)=>importWords('1\n00:00:00,000 --> 00:00:01,000\n'+line,1)[0];
+  expect(read("That's the plan: go")).toEqual({start:0,end:1,text:"That's the plan: go"});
+  expect(read('<v Ann>Hi <v Bob>Hey')).toEqual({start:0,end:1,text:'Hi Bob: Hey',speaker:'Ann'});
+  expect(read('(music) <v Bob>Hey')).toEqual({start:0,end:1,text:'(music) Bob: Hey'});
+});
 test('cut and restore a whole timed word without mutating the source or moving the next clip',()=>{
   const removed = new Set([1]);
   expect(shotTimeline({...shot,removed},2).length).toBe(36000);

@@ -14,9 +14,11 @@ export type Shot = {
 
 /** Accept named WebVTT voices and SRT speaker prefixes. Keep original timings for restoration. */
 export function importWords(text:string, total:number): Word[] {
-  const words = captions(text.replace(/<v\s+([^>]+)>/gi,'$1: ')).map(cue=>{
-    const actor = /^([\p{L}\p{N} ._-]{1,40}):\s+(.+)/u.exec(cue.text);
-    return actor ? {...cue, speaker:actor[1]!.trim(), text:actor[2]!} : cue;
+  // A tag can hold any name, but in a prefix "That's it: go" is not a speaker. Subtitles never contain \0, so it marks tags.
+  const words = captions(text.replace(/<v(?:\.[^\s<>]+)?\s+([^\s<>][^<>]*)>/gi,'\0$1\0: ')).map(cue=>{
+    const [,tag,prefix,said] = /^(?:[ ._-]*\0(.+?)\0|([\p{L}\p{M}\p{N} ._-]{1,40})):\s+(.+)/u.exec(cue.text) ?? [];
+    const speaker = (tag ?? prefix)?.trim();
+    return {...cue, ...(speaker && {speaker}), text:(said ?? cue.text).replaceAll('\0','')};
   }).sort((a,b)=>a.start-b.start);
   if (words.length < (text.match(/-->/g)?.length ?? 0))
     throw Error('Some subtitle times are unreadable. Check the file and add it again.');
