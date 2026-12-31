@@ -28,7 +28,7 @@ export function toCues(parts: SpeechPart[], duration: number) {
       group.end = Math.max(to, group.end);
       group.text += /^\s/.test(word.text) ? ' ' + value : value;
     }
-    if (/[.!?。！？]$/u.test(value)) flush();
+    if (/[.!?。！？؟۔।॥]$/u.test(value)) flush();
   }
   flush();
   return rows;

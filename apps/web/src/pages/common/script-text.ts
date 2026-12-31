@@ -2,8 +2,8 @@
 import { tokenize } from '@openheygen/studio-core';
 
 const WORDS_PER_SCENE = 70;
-/** A full stop ends a sentence only before a space, so "3.5" and "example.com" stay whole. Full-width marks need none. */
-const SENTENCE = /[^]*?(?:[.!?]+["'”’)]*(?=\s|$)|[。！？]+["'”’)」』）]*|$)\s*/g;
+/** A full stop ends a sentence only before a space, so "3.5" and "example.com" stay whole. Marks such as "。" and "۔" need none, except inside "3۔5". */
+const SENTENCE = /[^]*?(?:[.!?]+["'”’)]*(?=\s|$)|(?:[。！？؟।॥]|۔(?!\p{N}))+[!?]*["'”’»)」』）]*|$)\s*/gu;
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', lrm: '', rlm: '' };
 const decodeEntities = (text: string) => text.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (all, name: string) => {
   if (name[0] !== '#') return ENTITIES[name] ?? all;
@@ -40,6 +40,6 @@ export function parseScript(text: string, name = ''): string[] {
 export function titleFrom(text: string): string {
   const line = text.trim().split('\n')[0] ?? '';
   const words = line.split(/\s+/).filter(Boolean);
-  const title = words.slice(0, 8).join(' ').slice(0, 60).replace(/[.,;:!?]+$/, '');
+  const title = words.slice(0, 8).join(' ').slice(0, 60).replace(/[.,;:!?،؛؟۔।॥]+$/, '');
   return title || 'Untitled Video';
 }

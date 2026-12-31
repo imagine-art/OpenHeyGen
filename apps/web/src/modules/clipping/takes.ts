@@ -43,10 +43,10 @@ export function phrases(words: Word[], removed: Set<number>) {
     if (removed.has(i)) continue;
     const last = rows.at(-1);
     if (!last || last.speaker !== word.speaker || word.start-last.end>.6 || word.end-last.start>5 ||
-        /[.!?。？！]$/u.test(last.text) || last.text.length+word.text.length>56) rows.push({...word});
+        /[.!?。？！؟۔।॥]$/u.test(last.text) || last.text.length+word.text.length>56) rows.push({...word});
     else {
       last.end = Math.max(last.end,word.end);
-      last.text += (/^[,;.!?]/.test(word.text) ? '' : ' ') + word.text;
+      last.text += (/^[,;.!?،؛؟۔।॥]/.test(word.text) ? '' : ' ') + word.text;
     }
   }
   return rows;
