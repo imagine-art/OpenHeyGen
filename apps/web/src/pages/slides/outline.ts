@@ -1,5 +1,6 @@
 import MiniSearch from 'minisearch';
 import type { VoiceChoice } from '@openheygen/contracts';
+import { truncate } from '@openheygen/studio-core';
 import { readDocument } from '../common/draft-text.ts';
 import { titleFrom } from '../common/script-text.ts';
 import { maximum, type Slide } from './read.ts';
@@ -43,7 +44,8 @@ export function withArtwork(deck: Deck, pages: Slide[]): Deck {
 }
 export function importSlide({text, hidden, ...source}: Slide): Card {
   const [first = '', ...lines] = text.trim().split(/\r?\n/);
-  return {...source, heading:first.slice(0,100), body:[first.slice(100),...lines].filter(Boolean).join('\n'), ...(hidden && {excluded:true})};
+  const heading = truncate(first,100);
+  return {...source, heading, body:[first.slice(heading.length),...lines].filter(Boolean).join('\n'), ...(hidden && {excluded:true})};
 }
 export function studioSlide({heading, body, editable, notes, sourceIndex, excluded, ...source}: Card): Slide {
   return {...source, text: source.page ? '' : [heading.trim(), body.trim()].filter(Boolean).join('\n')};
@@ -115,7 +117,7 @@ export function extractNotes(text: string, extract: Extractor = summarize) {
     for (let i=0; i<parts.length; i+=5) {
       const group = parts.slice(i,i+5);
       const title = heading || titleFrom(group[0]!);
-      cards.push({heading:title.slice(0,100), body:extract(group, heading), script:group.join(' ')});
+      cards.push({heading:truncate(title,100), body:extract(group, heading), script:group.join(' ')});
       if (cards.length > maximum) throw Error('Split the notes into at most 80 slides.');
       heading = '';
     }

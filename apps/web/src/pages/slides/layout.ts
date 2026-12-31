@@ -1,5 +1,5 @@
 import { FRAME_SIZE, type BrandKit } from '@openheygen/contracts';
-import { FRAME_FONT_FAMILY, wrapText } from '@openheygen/studio-core';
+import { FRAME_FONT_FAMILY, truncate, wrapText } from '@openheygen/studio-core';
 import type { Slide } from './read.ts';
 
 export const frame = FRAME_SIZE['16:9'];
@@ -17,7 +17,8 @@ export function slideLayout(slide: Slide, kit?: BrandKit, { left = 0, width = 1,
   const reserveCaptions = captions && !!slide.script.trim();
   const colors = kit?.colors;
   const [heading = '', ...lines] = slide.text.split('\n');
-  if (heading.length > 100) lines.unshift(heading.slice(100));
+  const title = truncate(heading, 100);
+  if (title !== heading) lines.unshift(heading.slice(title.length));
   const body = lines.join('\n');
   return {
     background: slide.page ? '#161b25' : colors?.[0] || '#eff5ff',
@@ -27,7 +28,7 @@ export function slideLayout(slide: Slide, kit?: BrandKit, { left = 0, width = 1,
       y: 0.12, w: 0.075, h: 0.016, color: colors?.[2] || '#1265dc',
     } : undefined,
     text: editable ? [
-      { text: heading.slice(0, 100), font: 'Title', name: 'Heading', color: colors?.[1] || '#112640',
+      { text: title, font: 'Title', name: 'Heading', color: colors?.[1] || '#112640',
         x, y: reserveCaptions ? .18 : .2, w, h: reserveCaptions ? .23 : .26, size: 62, weight: 800, align },
       { text: body, font: 'Body', name: 'Body', color: colors?.[1] || '#304769',
         x, y: reserveCaptions ? .43 : .5, w, h: reserveCaptions ? .36 : .43, size: 36, weight: 400, align },

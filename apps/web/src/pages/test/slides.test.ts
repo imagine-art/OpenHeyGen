@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { slideLayout } from '../slides/layout.ts';
 import { extractNotes, importSlide, manualSlides, studioSlide, writtenSlides } from '../slides/outline.ts';
 import { splitSentences } from '../slides/sentences.ts';
 
@@ -32,6 +33,13 @@ test('the full stop of a title, an initial, "e.g." or "No. 1" does not end a sen
   expect(splitSentences('Meet the No. 1 Team. They win.')).toEqual(['Meet the No. 1 Team.','They win.']);
   expect(splitSentences('Is it safe? No. We must act.')).toEqual(['Is it safe?','No.','We must act.']);
   expect(extractNotes('Meet Dr. Smith today. He knows tea well.').slides[0]!.heading).toContain('Dr. Smith');
+});
+test('a long heading moves a whole emoji to the body, and no text is lost',()=>{
+  const start='a'.repeat(99), text=start+'😀 more';
+  const {heading,body}=importSlide({text,script:''});
+  expect([heading,body]).toEqual([start,'😀 more']);
+  expect(slideLayout({text,script:''}).text.map(layer=>layer.text)).toEqual([start,'😀 more']);
+  expect(extractNotes('# '+text+'\nReefs grow slowly. They need warm water.').slides[0]!.heading).toBe(start);
 });
 test('PDF review retains the rendered image and permits new narration',()=>{
   const picture=new Blob(['sample']);

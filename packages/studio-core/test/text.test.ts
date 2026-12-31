@@ -4,9 +4,16 @@ import { buildCues, buildSrt, CAPTION_STYLES, cueAt, estimateWords, placeWords }
 import { sceneInputHash } from '../src/hash.ts';
 import { createProject, createScene } from '../src/project.ts';
 import { chunkScript, estimateSpeechSeconds } from '../src/speech.ts';
-import { joinWords, tokenize } from '../src/text.ts';
+import { joinWords, tokenize, truncate } from '../src/text.ts';
 
 const squash = (s: string) => s.replace(/\s/g, '');
+
+test.each(['😀', '👨‍👩‍👧', 'e\u0301', 'नि'])('truncate keeps %s whole or leaves it out', (mark) => {
+  const text = `ab${mark}cd`; const end = 2 + mark.length;
+  for (let max = 2; max < end; max++) expect(truncate(text, max)).toBe('ab');
+  expect(truncate(text, end)).toBe(`ab${mark}`);
+  expect(truncate(text, 99)).toBe(text);
+});
 
 describe('speech length', () => {
   test('is close to normal reading speed', () => {
