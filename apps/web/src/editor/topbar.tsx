@@ -3,6 +3,7 @@ import { buildSrt, scriptTrack } from '@openheygen/studio-core';
 import { Button, IconButton, Modal, Notice } from '@openheygen/ui-theme';
 import { Captions, Check, CircleHelp, CloudAlert, CloudCheck, CloudUpload, Clapperboard, Copy, FileDown, Image, Languages, Menu, MessageSquare, PanelLeft, Pencil, Redo2, Smartphone, Search, Trash2, Undo2, UserRoundPlus } from 'lucide-react';
 import { lazy, Suspense, useCallback, useState } from 'react';
+import { FeedbackInbox } from './feedback/panel.tsx';
 import { CoverPicker } from './cover-picker.tsx';
 import { download, fileName } from '../pages/common/format.ts';
 import { duplicateProject, openNew, patchProjects } from '../pages/common/projects.ts';
@@ -40,6 +41,7 @@ function Title() {
 export function TopBar({ generator, onGenerate }: { generator: Generator; onGenerate: () => void }) {
   const { state, snap, project, player, sceneIndex, live, problems, openTool } = useEditor(); const { store, toast } = useApp(); const kits = useCollection('brandKits');
   const [cover, setCover] = useState<{ index: number; time: number } | null>(null);
+  const [feedback, setFeedback] = useState(false);
   const [cutting, setCutting] = useState(false);
   const closeCut = useCallback(() => setCutting(false), []);
   const openCut = () => {
@@ -100,6 +102,7 @@ export function TopBar({ generator, onGenerate }: { generator: Generator; onGene
       <MenuItem icon={<FileDown size={15} />} onClick={then(() => setSharing(true))}>Share project file</MenuItem>
       <MenuItem icon={<UserRoundPlus size={15} />} onClick={then(() => leave('projects?invite=1'))}>Invite people</MenuItem>
       <MenuItem icon={<MessageSquare size={15} />} onClick={then(() => openTool('interactivity', 'comments'))}>Comments</MenuItem>
+      <MenuItem icon={<MessageSquare size={15} />} onClick={then(() => { player.pause(); setFeedback(true); })}>Feedback inbox</MenuItem>
       <MenuItem icon={<Trash2 size={15} />} danger onClick={then(() => setDeleting(true))}>Move to trash</MenuItem>
     </>; }}</Popover>
     <Title />
@@ -121,6 +124,9 @@ export function TopBar({ generator, onGenerate }: { generator: Generator; onGene
     {find.dialog}
     <Modal title="Choose cover image" width={680} open={cover !== null} onClose={() => setCover(null)}>
       {cover && <CoverPicker project={project} initial={cover} />}
+    </Modal>
+    <Modal title="Feedback inbox" width={780} open={feedback} onClose={() => setFeedback(false)}>
+      {feedback && <FeedbackInbox project={project} selectScene={id=>{state.select(id); setFeedback(false);}} changeNotes={fn=>state.setNotes(fn)} />}
     </Modal>
     <ShareDialog open={sharing} onClose={() => setSharing(false)} />
     <Modal title="Move this project to the trash?" open={deleting} onClose={() => setDeleting(false)}>

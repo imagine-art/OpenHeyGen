@@ -1,0 +1,6 @@
+.ed-feedback-filters,.ed-feedback-actions { flex-wrap: wrap; align-items: end; }
+.ed-feedback-filters .field:first-child { flex: 1 1 180px; }
+.ed-feedback-list { display: grid; gap: 12px; list-style: none; padding: 0; margin: 0; max-height: 45vh; overflow: auto; }
+.ed-feedback-list li { padding: 12px; border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ed-feedback-list p { margin: 6px 0 0; }
+.ed-feedback-reply { margin: 8px 0 0 16px; }
