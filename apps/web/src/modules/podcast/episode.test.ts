@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, expect, it, vi } from 'vitest';
 import { openStore } from '@openheygen/studio-core';
-import { buildEpisode, updateEpisode, type Episode } from './episode.ts';
+import { buildEpisode, updateEpisode, writerDialogue, type Episode } from './episode.ts';
 import { reviewDialogue, turns } from './script.ts';
 import { addGuest, guestId, withGuestPortraits } from './grants.ts';
 
@@ -18,6 +18,12 @@ it('keeps real writer output and explicitly labels missing turns before review',
   expect(turns(dialogue)).toEqual([{speaker:0,text:'First'},{speaker:1,text:'Second'},
     {speaker:1,text:'Third'},{speaker:0,text:'Fourth'}]);
   expect(()=>turns('Guest: ')).toThrow(/dialogue/);
+});
+it('reads a written draft whose speaker labels use a full-width colon',()=>{
+  const spoken=[{speaker:1,text:'今天聊什么？'},{speaker:0,text:'聊聊咖啡。'}];
+  expect(turns(writerDialogue(['Guest：今天聊什么？','Host：聊聊咖啡。']))).toEqual(spoken);
+  expect(turns(writerDialogue(['**Guest：** 今天聊什么？\n**Host：** 聊聊咖啡。']))).toEqual(spoken);
+  expect(turns(reviewDialogue(['Guest：今天聊什么？','聊聊咖啡。']))).toEqual(spoken);
 });
 it('keeps unaffected takes, moves cast and sets camera, portrait, language and background',()=>{
   const before=buildEpisode(episode,'picture');

@@ -69,7 +69,7 @@ export function writerDialogue(scenes: string[]) {
   try { draft = namedDialogue(draft).text; } catch { /* more than two names */ }
   const lines = draft.split(/\n+/).map(s => s.trim()).filter(Boolean);
   if (!lines.length) throw Error('No script came back. Try a more specific topic.');
-  if (lines.some(line => /^(?:\*\*)?(?:host|guest)(?:\*\*)?\s*:/i.test(line))) return lines.join('\n');
+  if (lines.some(line => /^(?:\*\*)?(?:host|guest)(?:\*\*)?\s*[:：]/i.test(line))) return lines.join('\n');
   const parts = lines.length === 1 && typeof Intl.Segmenter !== 'undefined'
     ? Array.from(new Intl.Segmenter(undefined, { granularity: 'sentence' }).segment(lines[0]!), part => part.segment.trim())
     : lines;

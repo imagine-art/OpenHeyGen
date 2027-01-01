@@ -72,7 +72,7 @@ export function turns(text: string) {
 export function reviewDialogue(scenes:string[]) {
   let next:0|1=0;
   const lines=scenes.flatMap(s=>s.split(/\n+/)).map(s=>s.trim()).filter(Boolean).map(line=>{
-    const label=/^\s*(?:\*\*)?(host|guest)(?:\*\*)?\s*:(?:\*\*)?\s*/i.exec(line);
+    const label=/^\s*(?:\*\*)?(host|guest)(?:\*\*)?\s*[:：](?:\*\*)?\s*/i.exec(line);
     const who=label ? (label[1]!.toLowerCase()==='guest'?1:0) : next;
     next=who===0?1:0;
     return (who?'Guest: ':'Host: ')+line.slice(label?.[0].length ?? 0);
