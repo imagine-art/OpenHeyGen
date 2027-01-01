@@ -269,3 +269,5 @@ body:has(.ed) .toasts { pointer-events:none; bottom:auto; top:68px; }
 .ed-points button[aria-pressed=true] { background: var(--accent-soft); color: var(--ink); border-color: var(--primary); }
 
 @media (max-width: 1199px) { .ed .ed-cut { display: none; } }
+
+.ed-qr, .ed-qr > div { display: grid; gap: 10px; }

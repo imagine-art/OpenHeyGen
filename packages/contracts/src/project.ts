@@ -58,8 +58,10 @@ export interface ImageElement extends ElementBase {
   clipAssetId?: string | null;
   video?: VideoSettings;
 }
+/** The code is always made from its link, so the two cannot differ. Both colors are #rrggbb. */
+export interface QrElement extends ElementBase { type: 'qr'; link: string; color: string; background: string }
 /** Array order is paint order: the last element is on top. */
-export type SceneElement = TextElement | ShapeElement | ImageElement;
+export type SceneElement = TextElement | ShapeElement | ImageElement | QrElement;
 
 export interface Word { text: string; start: number; end: number }
 /** Scene-relative seconds, stored separately from the generated take. */

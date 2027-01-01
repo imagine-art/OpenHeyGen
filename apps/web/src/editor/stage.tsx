@@ -134,7 +134,7 @@ export function Stage() {
       if (item.element) state.removeElement(scene.id, item.id);
       else state.updateScene(scene.id, { avatarId: null, take: null });
     }
-    else if (e.key === 'Enter') { e.preventDefault(); if (item.element?.type === 'text') setEditing(item.id); else if (!item.element) ed.openTool('avatar'); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (item.element?.type === 'text') setEditing(item.id); else if (item.element?.type === 'qr') ed.openTool('elements'); else if (!item.element) ed.openTool('avatar'); }
     else if (e.key === 'Escape') state.select(scene.id);
   };
   const selected = items.find((i) => i.id === ed.snap.elementId);
@@ -149,7 +149,7 @@ export function Stage() {
             aria-label={item.element?.type === 'text' ? `Text: ${item.element.text || 'empty'}` : item.name} className={`ed-box ${item === selected ? 'on' : ''}`}
             style={{ left: `${item.box.x * 100}%`, top: `${item.box.y * 100}%`, width: `${item.box.w * 100}%`, height: `${item.box.h * 100}%` }}
             onPointerDown={(e) => drag(e, item)} onFocus={(e) => { if (e.target === e.currentTarget) state.select(scene.id, item.id); }} onKeyDown={(e) => keys(e, item)}
-            onDoubleClick={() => { if (item.element?.type === 'text') setEditing(item.id); else if (!item.element) ed.openTool('avatar'); }}>
+            onDoubleClick={() => { if (item.element?.type === 'text') setEditing(item.id); else if (item.element?.type === 'qr') ed.openTool('elements'); else if (!item.element) ed.openTool('avatar'); }}>
             {editing === item.id && item.element?.type === 'text' ? <InlineText element={item.element} scale={size.width / frame.width*item.shift.scale} onDone={() => setEditing(null)} />
               : item === selected ? handlesFor(item, size.height).map((h) => <i key={h} className={`ed-handle ${h}`} onPointerDown={(e) => drag(e, item, h)} />) : null}
           </div>)}

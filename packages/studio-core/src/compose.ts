@@ -1,6 +1,7 @@
 import { motionAt } from './motion.ts';
 /** Paints one frame. The canvas, thumbnails, preview and export all use drawFrame, so they always match. */
 import { FRAME_SIZE, type Aspect, type AvatarLayout, type LayerEffects, type CaptionSettings, type Project, type Scene, type SceneElement, type TextElement } from '@openheygen/contracts';
+import { drawQr } from './qr.ts';
 import { visibleLayers, layerTiming } from './layer-timing.ts';
 import {brandFont} from './brand-fonts.ts';
 import type { FrameImages } from './api.ts';
@@ -231,6 +232,7 @@ function drawElement(ctx: Ctx, e: SceneElement, frame: Size, images: FrameImages
     }
     return;
   }
+  if (e.type === 'qr') { drawQr(ctx, e, box); return; }
   ctx.fillStyle = e.color;
   if (e.shape === 'circle') { ctx.beginPath(); ctx.ellipse(box.x + box.width / 2, box.y + box.height / 2, box.width / 2, box.height / 2, 0, 0, Math.PI * 2); ctx.fill(); }
   else if (e.shape === 'line') {

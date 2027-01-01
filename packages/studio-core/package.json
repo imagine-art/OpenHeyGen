@@ -1,1 +1,1 @@
-{"name":"@openheygen/studio-core","version":"0.1.0","private":true,"license":"Apache-2.0","type":"module","exports":{".":"./src/index.ts"},"dependencies":{"@casl/ability":"7.1.4","@openheygen/contracts":"*","@tweenjs/tween.js":"25.0.0"}}
+{"name":"@openheygen/studio-core","version":"0.1.0","private":true,"license":"Apache-2.0","type":"module","exports":{".":"./src/index.ts"},"dependencies":{"@casl/ability":"7.1.4","@openheygen/contracts":"*","@tweenjs/tween.js":"25.0.0","uqr":"0.1.3"}}

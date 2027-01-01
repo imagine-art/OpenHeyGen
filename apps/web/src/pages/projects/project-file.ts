@@ -2,7 +2,7 @@
 import {
   MOTION_CURVES, PROJECT_SCHEMA_VERSION, readNotes, type Asset, type AssetKind, type Avatar, type Background, type LayerCue, type Project, type Scene, type SceneElement, type SceneTake, type VideoSettings, type VoiceChoice,
 } from '@openheygen/contracts';
-import { checkReferences, hasConsent, references, sceneInputHash, scriptTrack, seenBySource, validCaptionTiming, type StudioStore } from '@openheygen/studio-core';
+import { checkReferences, hasConsent, QR_LINK_LIMIT, readLink, references, sceneInputHash, scriptTrack, seenBySource, validCaptionTiming, type StudioStore } from '@openheygen/studio-core';
 import { decodeEdition, projectBrand, remapEdition, validateFiles } from '../brand/portable.ts';
 import { projectAssetIds, takeInputs } from '../common/projects.ts';
 
@@ -121,6 +121,12 @@ function readVideo(raw: unknown, at: string): VideoSettings {
     volume: num(v.volume, at, 0, 1), loop: bool(v.loop, at),
   };
 }
+/** The link is checked like one that somebody types, so a file cannot put another kind of address into a code. */
+function readQrLink(v: unknown, at: string): string {
+  const link = str(v, at, QR_LINK_LIMIT);
+  try { return readLink(link); } catch { throw damaged(at); }
+}
+function hex(v: unknown, at: string): string { const s = str(v, at, 7); if (!/^#[\da-f]{6}$/i.test(s)) throw damaged(at); return s; }
 function readElement(v: unknown, at: string): SceneElement {
   const e = obj(v, at);
   const base = {
@@ -129,12 +135,13 @@ function readElement(v: unknown, at: string): SceneElement {
     ...(e.cue === undefined ? {} : { cue: readCue(e.cue, at) }),
     ...readEffects(e, at), from: num(e.from, at, 0, 1), to: num(e.to, at, 0, 1), ...(e.hidden === undefined ? {} : { hidden: bool(e.hidden, at) }),
   };
-  switch (oneOf(e.type, at, ['text', 'shape', 'image'] as const)) {
+  switch (oneOf(e.type, at, ['text', 'shape', 'image', 'qr'] as const)) {
     case 'text': return {
       ...(e.font === undefined ? {} : {font: oneOf(e.font, at, ['Auto','Body','Title','Label','Studio','Serif','Mono'] as const)}),
       ...base, type: 'text', text: str(e.text, at, 20_000), color: color(e.color, at), size: num(e.size, at, 0, 10_000), weight: oneOf(e.weight, at, [400, 600, 800] as const),
       align: oneOf(e.align, at, ['left', 'center', 'right'] as const), ...(e.background === undefined ? {} : { background: color(e.background, at) }),
     };
+    case 'qr': return { ...base, type: 'qr', link: readQrLink(e.link, at), color: hex(e.color, at), background: hex(e.background, at) };
     case 'shape': return { ...base, type: 'shape', shape: oneOf(e.shape, at, ['rect', 'circle', 'line'] as const), color: color(e.color, at) };
     case 'image': return { ...base, type: 'image', assetId: id(e.assetId, at), ...(e.clipAssetId != null ? {clipAssetId:id(e.clipAssetId,at), ...(e.video === undefined ? {} : {video:readVideo(e.video,at)})} : {}) };
   }

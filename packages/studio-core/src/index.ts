@@ -13,6 +13,7 @@ export { estimateScene, generateScene, generationProblems, isGeneratedAsset, use
 export { buildSrt, subtitleText, CAPTION_STYLES, estimateWords, sceneDuration, sceneWords, recordingCues, validCaptionTiming, sceneCues, cueText, timedCues } from './captions.ts';
 export { waveform, moveCaption, snapCaption, captionAudio } from './waveform.ts';
 export { cueForTiming, layerForScript, layerTiming, rebaseCues, scriptTrack, setLayerCue, visibleLayers, type ScriptTrack } from './layer-timing.ts';
+export { QR_LINK_LIMIT, qrSquares, qrWarnings, readLink } from './qr.ts';
 export { AI_LABEL, assetKey, avatarBox, avatarKey, drawFrame, layerFrame, wrapText, FRAME_FONT_FAMILY, FRAME_FONT_NAME, layerFont, loadFrameFonts } from './compose.ts';
 export { motionAt, restingMotion } from './motion.ts';
 export { buildTimeline, withCurrentTakes, type Clip, type Timeline } from './timeline.ts';

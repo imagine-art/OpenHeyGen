@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 const allowed = {
   'packages/contracts': [], 'packages/ui-theme': ['react', 'lucide-react', '@fontsource'],
-  'packages/providers': ['@openheygen/contracts'], 'packages/studio-core': ['@openheygen/contracts','@tweenjs/tween.js','@casl/ability'],
+  'packages/providers': ['@openheygen/contracts'], 'packages/studio-core': ['@openheygen/contracts','@tweenjs/tween.js','@casl/ability','uqr'],
   'apps/web': ['@openheygen/contracts', '@openheygen/providers', '@openheygen/studio-core', '@openheygen/ui-theme', 'react', 'react-dom', 'lucide-react', 'pptxgenjs', 'reveal.js', 'img-comparison-slider', '@met4citizen/talkinghead', 'pdfjs-dist', 'fflate', 'driver.js', 'i18next', 'mustache', 'use-undo', 'idb-keyval', 'zod', 'read-excel-file', 'write-excel-file', '@casl/ability', '@dagrejs/graphlib', 'fuse.js', '@dicebear/core', '@dicebear/avataaars', 'mp4-muxer','webm-muxer','mp4box','pica','papaparse','@huggingface/transformers','onnxruntime-web', '@sapphi-red/speex-preprocess-wasm', 'minisearch','minisearch?raw','parse5','signalsmith-stretch','signalsmith-stretch?url'],
   // Team and review services stay behind the runner's HTTP interfaces.
   'apps/runner': ['node:', 'better-auth', '@casl/ability', 'hono', '@hono/node-server', 'stripe', 'zod'],

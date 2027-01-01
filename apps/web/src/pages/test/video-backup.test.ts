@@ -23,3 +23,16 @@ test('project backups preserve source trims, volume and typefaces and validate t
     expect(()=>parseProjectFile(JSON.stringify(file))).toThrow(/damaged/);
   }
 });
+
+test('a QR code comes back from a project file, and another kind of address is refused',async()=>{
+  const store=await openStore('qr-backup');
+  const p=createProject();
+  const code={type:'qr' as const,name:'QR code',link:'https://example.com/menu',color:'#191919',background:'#ffffff',x:0,y:0,w:1,h:1,from:0,to:1};
+  p.scenes[0]!.elements=[{...code,id:'q'}];
+  const raw=await (await exportProject(store,p)).text();
+  expect((await importProject(store,raw)).project.scenes[0]!.elements[0]).toMatchObject(code);
+  for (const broken of [{link:'javascript:alert(1)'},{link:''},{link:7},{link:'https://example.com/'+'a'.repeat(300)},{color:'red'},{background:'rgb(0,0,0)'}]) {
+    const file=JSON.parse(raw); Object.assign(file.project.scenes[0].elements[0],broken);
+    expect(()=>parseProjectFile(JSON.stringify(file)),JSON.stringify(broken)).toThrow(/damaged/);
+  }
+});

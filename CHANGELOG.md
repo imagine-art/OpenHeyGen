@@ -10,6 +10,10 @@
 - Choose from 15 photo presenters beside the 12 illustrated ones. The people do not exist. Filter the library by photos or illustrations.
 - App covers, tool cards and the README have new pictures. We made them with ImagineArt from our own prompts, which are in [the record](docs/showcase-images.json). The pictures are AVIF files, checked to look the same as the originals, and the README header is a smooth animation at a fraction of its earlier size.
 
+### Studio
+
+- Add a QR code that viewers can scan from the video. It is made in your browser, never expires, and warns you when a phone may not read it. [QR codes](docs/tools/qr-codes.md)
+
 ## [1.0.0](https://github.com/imagine-art/OpenHeyGen/releases/tag/v1.0.0) · 29 December 2026
 
 The first stable release. OpenHeyGen is free and open source under Apache 2.0.
