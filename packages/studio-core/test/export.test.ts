@@ -30,7 +30,7 @@ test('extended WebP frames omit container metadata and padding', () => {
 test('the WebM seek index points to the beginning of each keyframe cluster', async () => {
   const data = new Uint8Array(123);
   const head = new Uint8Array([...Buffer.from('OpusHead'), 1, 2, 56, 1, 128, 187, 0, 0, 0, 0, 0]);
-  const blob = muxWebm({
+  const blob = await muxWebm({
     width: 1280, height: 720, durationSec: 1.1, audio: { head, packets: Array(56).fill(new Uint8Array([1, 2])) },
     video: [{ ms: 0, key: true, data }, { ms: 500, key: false, data }, { ms: 1000, key: true, data }],
   });
@@ -89,7 +89,7 @@ const opts = {
 };
 
 test('a still frame is held until its next cue, with Opus pre-skip and trailing padding accounted for', async () => {
-  const file = Buffer.from(await muxWebm(opts).arrayBuffer());
+  const file = Buffer.from(await (await muxWebm(opts)).arrayBuffer());
   expect(file.includes(Buffer.from([0x9b, 0x82, 0x01, 0x2c]))).toBe(true); // BlockDuration 300 ms
   const delay = file.indexOf(Buffer.from([0x56, 0xaa, 0x83]));
   expect(delay).toBeGreaterThan(0);
@@ -99,10 +99,10 @@ test('a still frame is held until its next cue, with Opus pre-skip and trailing 
   expect(file.readInt32BE(trim + 3)).toBe(13_500_000);
 });
 
-test('incomplete tracks and invalid timestamps cannot produce an apparently successful export', () => {
-  expect(() => muxWebm({ ...opts, video: [] })).toThrow(/keyframe/);
-  expect(() => muxWebm({ ...opts, video: [...opts.video, ...opts.video] })).toThrow(/timestamp/);
-  expect(() => muxWebm({ ...opts, audio: { ...opts.audio, head: new Uint8Array(10) } })).toThrow(/Opus/);
-  expect(() => muxWebm({ ...opts, audio: { ...opts.audio, packets: opts.audio.packets.slice(1) } })).toThrow(/soundtrack/);
+test('incomplete tracks and invalid timestamps cannot produce an apparently successful export', async () => {
+  await expect(muxWebm({ ...opts, video: [] })).rejects.toThrow(/keyframe/);
+  await expect(muxWebm({ ...opts, video: [...opts.video, ...opts.video] })).rejects.toThrow(/timestamp/);
+  await expect(muxWebm({ ...opts, audio: { ...opts.audio, head: new Uint8Array(10) } })).rejects.toThrow(/Opus/);
+  await expect(muxWebm({ ...opts, audio: { ...opts.audio, packets: opts.audio.packets.slice(1) } })).rejects.toThrow(/soundtrack/);
   expect(() => [...frameTimes(Infinity)]).toThrow();
 });
