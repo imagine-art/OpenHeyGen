@@ -1,4 +1,4 @@
-import { layerForScript } from '@openheygen/studio-core';
+import { layerForScript, layerTexts, withLayerTexts } from '@openheygen/studio-core';
 import type { Project, VoiceChoice } from '@openheygen/contracts';
 
 /** texts is keyed by scene id. Takes and recordings are dropped because they speak the original language. */
@@ -53,6 +53,8 @@ export function translatedCopy(
 export interface TranslationLine {
   scene: number;
   layer?: number;
+  /** Which text of the layer, in the order of layerTexts. A chart has several. */
+  part?: number;
   name: string;
   text: string;
 }
@@ -64,8 +66,12 @@ export function translationLines(project: Project, includeLayers: boolean, exclu
     if (scene.script.trim()) lines.push({ scene: index, name: 'Script', text: scene.script });
     if (includeLayers)
       scene.elements.forEach((el, layer) => {
-        if (el.type === 'text' && el.text.trim() && !excluded.includes(el.id))
-          lines.push({ scene: index, layer, name: el.name || 'Text', text: el.text });
+        if (excluded.includes(el.id)) return;
+        layerTexts(el).forEach((text, part) => {
+          // Names such as 2024 or Q1 on a chart need no translation when they have no word in them.
+          if (!text.trim() || (el.type === 'chart' && !/\p{L}{2}|[^\p{ASCII}\P{L}]/u.test(text))) return;
+          lines.push({ scene: index, layer, part, name: el.name || 'Text', text });
+        });
       });
   });
   return lines;
@@ -87,10 +93,10 @@ export function reviewedCopy(
     ),
   );
   const copy = translatedCopy(project, language, scripts, voice, speed);
-  lines.forEach(({ scene, layer }, i) => {
-    if (layer === undefined) return;
-    const el = copy.scenes[scene]?.elements[layer];
-    if (el?.type === 'text') el.text = values[i]!.trim();
+  lines.forEach(({ scene, layer, part = 0 }, i) => {
+    const elements = copy.scenes[scene]?.elements;
+    const el = layer === undefined ? undefined : elements?.[layer];
+    if (elements && el) elements[layer!] = withLayerTexts(el, layerTexts(el).with(part, values[i]!.trim()));
   });
   return copy;
 }

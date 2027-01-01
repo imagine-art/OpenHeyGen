@@ -2,7 +2,7 @@
 
 [AI Studio](ai-studio.md) · [All tools](README.md)
 
-Use **Elements** to add text, shapes and animated cards. Try a name card to introduce a presenter.
+Use **Elements** to add text, shapes, animated cards and [charts](charts.md). Try a name card to introduce a presenter.
 
 1. In **Motion Elements**, select **Name Card**. The card, stripe, name and role appear as separate layers.
 2. Double-click **Full name** and **Role or company** on the canvas to replace the sample text. Select a text layer and use **Aa** to preview fonts. Adjust the size, weight, color and alignment in the toolbar.

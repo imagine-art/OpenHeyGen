@@ -1,5 +1,5 @@
 import { FRAME_SIZE, type BrandKit, type Consent, type Project } from '@openheygen/contracts';
-import { brandFont, buildTimeline, FRAME_FONT_FAMILY, hasConsent, layerFont, layerTiming, loadBrand, loadFrameFonts, renderProblems, spokenText, type ExportFormat, type StudioStore } from '@openheygen/studio-core';
+import { brandFont, buildTimeline, FRAME_FONT_FAMILY, hasConsent, layerFont, layerLetters, layerTiming, loadBrand, loadFrameFonts, renderProblems, spokenText, type ExportFormat, type StudioStore } from '@openheygen/studio-core';
 import { projectAssetIds } from '../pages/common/projects.ts';
 import { exportProject, MAX_FILE_BYTES, toBase64 } from '../pages/projects/project-file.ts';
 
@@ -26,12 +26,13 @@ export async function renderPlan(store: StudioStore, project: Project, format: E
     families.add(brandFont(project.brandSnapshot?.id ?? project.brandKitId,'Label',FRAME_FONT_FAMILY));
   for (const scene of project.scenes) for (const layer of scene.elements)
     if (layer.type==='text') families.add(layerFont(project.brandSnapshot?.id ?? project.brandKitId,layer));
+    else if (layer.type==='chart') families.add(brandFont(project.brandSnapshot?.id ?? project.brandKitId,'Body',FRAME_FONT_FAMILY));
   const ctx=document.createElement('canvas').getContext('2d');
   if (!ctx) throw Error('Cannot check fonts in this browser.');
   // Load and measure a sample from the project's actual writing systems, without logging its text.
   const glyphs=new Set<string>();
   for (const scene of project.scenes) {
-    const lines=[scene.script,...scene.elements.flatMap(e=>e.type==='text'?[e.text]:[])];
+    const lines=[scene.script,...scene.elements.map(layerLetters)];
     for (const line of lines) for (const c of line) {
       if (glyphs.size>=96) break;
       if (c.codePointAt(0)!>127) glyphs.add(c);

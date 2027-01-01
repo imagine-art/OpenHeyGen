@@ -1,6 +1,7 @@
 import { motionAt } from './motion.ts';
+import { chartProgress, drawChart, layerLetters } from './chart.ts';
 /** Paints one frame. The canvas, thumbnails, preview and export all use drawFrame, so they always match. */
-import { FRAME_SIZE, type Aspect, type AvatarLayout, type LayerEffects, type CaptionSettings, type Project, type Scene, type SceneElement, type TextElement } from '@openheygen/contracts';
+import { FRAME_SIZE, type Aspect, type AvatarLayout, type LayerEffects, type CaptionSettings, type ChartElement, type Project, type Scene, type SceneElement, type TextElement } from '@openheygen/contracts';
 import { visibleLayers, layerTiming } from './layer-timing.ts';
 import {brandFont} from './brand-fonts.ts';
 import type { FrameImages } from './api.ts';
@@ -37,7 +38,7 @@ export async function loadFrameFonts(text = ''): Promise<void> {
   await Promise.all([400, 600, 800].map((w) => document.fonts.load(`${w} 40px ${FRAME_FONT_FAMILY}`, sample).catch(() => [])));
 }
 export const projectText = (project: Project): string =>
-  [...new Set(project.scenes.flatMap((s) => [s.script, ...(s.take?.words ?? []).map((w) => w.text), ...s.elements.map((e) => (e.type === 'text' ? e.text : ''))]).join(''))].join('');
+  [...new Set(project.scenes.flatMap((s) => [s.script, ...(s.take?.words ?? []).map((w) => w.text), ...s.elements.map(layerLetters)]).join(''))].join('');
 
 // Layout maths
 
@@ -191,7 +192,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, project: Project, scene
       const {from, to} = e.cue ? layerTiming(scene,e) : e;
       ctx.save();
       applyEffects(ctx, e, frame, (e.x + e.w / 2) * frame.width, (e.y + e.h / 2) * frame.height, timeSec - length * from, length * (to - from));
-      drawElement(ctx, e, frame, images, project.brandSnapshot?.id ?? project.brandKitId); ctx.restore();
+      drawElement(ctx, e, frame, images, project.brandSnapshot?.id ?? project.brandKitId, timeSec - length * from, length * (to - from)); ctx.restore();
     }
     if (project.captions.enabled) drawCaption(ctx, scene, project.aspect, project.captions, timeSec,brandFont(project.brandSnapshot?.id ?? project.brandKitId,'Label',FRAME_FONT_FAMILY));
     if (project.aiLabel !== false) drawAiLabel(ctx, frame);
@@ -219,7 +220,7 @@ function drawBackground(ctx: Ctx, { background: bg }: Scene, frame: Size, images
   if (image) drawCrop(ctx, image.source, coverCrop(image.size, frame), { x: 0, y: 0, ...frame });
 }
 
-function drawElement(ctx: Ctx, e: SceneElement, frame: Size, images: FrameImages,kit:string|null): void {
+function drawElement(ctx: Ctx, e: SceneElement, frame: Size, images: FrameImages, kit: string | null, time: number, length: number): void {
   const box = { x: e.x * frame.width, y: e.y * frame.height, width: e.w * frame.width, height: e.h * frame.height };
   if (box.width <= 0 || box.height <= 0) return;
   if (e.type === 'text') { drawText(ctx, e, box, layerFont(kit,e)); return; }
@@ -231,6 +232,7 @@ function drawElement(ctx: Ctx, e: SceneElement, frame: Size, images: FrameImages
     }
     return;
   }
+  if (e.type === 'chart') { drawChart(ctx, e, box, chartProgress(e, time, length), brandFont(kit, 'Body', FRAME_FONT_FAMILY)); return; }
   ctx.fillStyle = e.color;
   if (e.shape === 'circle') { ctx.beginPath(); ctx.ellipse(box.x + box.width / 2, box.y + box.height / 2, box.width / 2, box.height / 2, 0, 0, Math.PI * 2); ctx.fill(); }
   else if (e.shape === 'line') {
@@ -296,6 +298,11 @@ function captionAt(scene: Scene, aspect: Aspect, settings: CaptionSettings, time
   return { cue, spoken: cue?.words.findLastIndex((w) => w.start <= time) };
 }
 
+/** A chart only changes while it grows. After that its picture can be used again. */
+function chartBuilding(scene: Scene, layer: ChartElement, time: number): boolean {
+  const { from, to } = layer.cue ? layerTiming(scene, layer) : layer; const length = sceneDuration(scene);
+  return chartProgress(layer, time - length * from, length * (to - from)) < 1;
+}
 /** In a fixed project with a still portrait, only the layers and caption change with time. Animated layer effects change every frame, so they keep the time in the key. */
 export function stillFrameKey(project: Project, sceneIndex: number, time: number): string {
   const scene = project.scenes[sceneIndex]!;
@@ -303,7 +310,8 @@ export function stillFrameKey(project: Project, sceneIndex: number, time: number
   const style = captionStyle(project.captions.styleId);
   const highlight = style.highlight === style.color ? null : caption?.spoken;
   const layers = visibleLayers(scene, time);
-  const animated = [scene.layout, ...layers].some((e) => e.zoom || e.keyframes?.length || (e.enter && e.enter !== 'none') || (e.exit && e.exit !== 'none'));
+  const animated = [scene.layout, ...layers].some((e) => e.zoom || e.keyframes?.length || (e.enter && e.enter !== 'none') || (e.exit && e.exit !== 'none'))
+    || layers.some((e) => e.type === 'chart' && e.build !== false && chartBuilding(scene, e, time));
   return JSON.stringify([sceneIndex, layers.map((layer) => layer.id), caption?.cue?.start, highlight, animated ? time : null]);
 }
 

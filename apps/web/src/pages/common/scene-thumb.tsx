@@ -1,5 +1,5 @@
 import { FRAME_SIZE, type Project } from '@openheygen/contracts';
-import { avatarKey, drawFrame, loadBrand, sceneDuration, loadFrameFonts, loadFrameImages } from '@openheygen/studio-core';
+import { avatarKey, drawFrame, layerLetters, loadBrand, sceneDuration, loadFrameFonts, loadFrameImages } from '@openheygen/studio-core';
 import { useEffect, useRef } from 'react';
 import { useApp } from '../../services.tsx';
 
@@ -14,7 +14,7 @@ export function SceneThumb({ project, scene = 0, placeholder, cropped }: { proje
     const single = { ...project, scenes: [shown], ...(cropped ? { aiLabel: false } : {}) };
     // Part-way in, so text that appears after the start is there too.
     const time = sceneDuration(shown) * 0.5;
-    const text = [shown.script, ...shown.elements.map((e) => (e.type === 'text' ? e.text : ''))].join('');
+    const text = [shown.script, ...shown.elements.map(layerLetters)].join('');
     void Promise.all([loadFrameImages(single, store), loadFrameFonts(text), placeholder ? examplePerson() : null,loadBrand(store,project.brandKitId,project.brandSnapshot)]).then(([{ images }, , example]) => {
       const ctx = ref.current?.getContext('2d');
       if (!live || !ctx) return;

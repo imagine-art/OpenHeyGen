@@ -34,3 +34,14 @@ test('project translation leaves unselected text and the original project alone'
   expect(copy.scenes[0]!.elements[1]).toMatchObject({text:'Venue',x:.6,from:.1,to:.8});
   expect(project.scenes[0]!.elements[0]).toMatchObject({text:'Left'});
 });
+
+test('a chart offers its title and names, and keeps its numbers',()=>{
+  const project=draftProject({title:'Chart',scripts:['Here we are.']});
+  project.scenes[0]!.elements=[{id:'c',type:'chart',name:'Chart',chart:'columns',title:'Visitors',rows:[{label:'2024',value:3},{label:'Spring',value:5},{label:'Q1',value:6},{label:'年',value:7}],
+    color:'#257de0',ink:'#191919',x:0,y:0,w:1,h:1,from:0,to:1}];
+  const lines=translationLines(project,true);
+  expect(lines.map(l=>l.text)).toEqual(['Here we are.','Visitors','Spring','年']);
+  const copy=reviewedCopy(project,'Spanish',lines,['Aquí estamos.','Visitantes','Primavera','Año'],null);
+  expect(copy.scenes[0]!.elements[0]).toMatchObject({title:'Visitantes',rows:[{label:'2024',value:3},{label:'Primavera',value:5},{label:'Q1',value:6},{label:'Año',value:7}]});
+  expect(project.scenes[0]!.elements[0]).toMatchObject({title:'Visitors'});
+});

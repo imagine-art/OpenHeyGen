@@ -14,6 +14,7 @@ export { buildSrt, subtitleText, CAPTION_STYLES, estimateWords, sceneDuration, s
 export { waveform, moveCaption, snapCaption, captionAudio } from './waveform.ts';
 export { cueForTiming, layerForScript, layerTiming, rebaseCues, scriptTrack, setLayerCue, visibleLayers, type ScriptTrack } from './layer-timing.ts';
 export { AI_LABEL, assetKey, avatarBox, avatarKey, drawFrame, layerFrame, wrapText, FRAME_FONT_FAMILY, FRAME_FONT_NAME, layerFont, loadFrameFonts } from './compose.ts';
+export { CHART_LIMIT, chartNumber, chartProblem, layerLetters, layerTexts, readChart, withLayerTexts, writeChart, type ChartData } from './chart.ts';
 export { motionAt, restingMotion } from './motion.ts';
 export { buildTimeline, withCurrentTakes, type Clip, type Timeline } from './timeline.ts';
 export { canExport, exportFormats, createPreview, EXPORT_TAB_HINT, loadFrameImages, renderProblems, renderProject } from './render.ts';

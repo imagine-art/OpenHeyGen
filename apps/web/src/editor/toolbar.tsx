@@ -1,7 +1,7 @@
 import { FRAME_FONT_NAME, layerForScript, layerFont, layerTiming } from '@openheygen/studio-core';
 /** The floating bar above the canvas, for whatever is selected. */
 import type { LayerEffects, Animation, AvatarLayout, SceneElement, TextElement } from '@openheygen/contracts';
-import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowRightLeft, ArrowUp, CircleUserRound, Clock, Copy, CopyPlus, Ellipsis, EyeOff, ImageMinus, LogOut, PencilSparkles, Trash2, UserRound } from 'lucide-react';
+import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowRightLeft, ArrowUp, ChartColumn, CircleUserRound, Clock, Copy, CopyPlus, Ellipsis, EyeOff, ImageMinus, LogOut, PencilSparkles, Trash2, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { Zigzag } from '../shell/icons.tsx';
 import { AvatarLook } from '../pages/avatars/looks.tsx';
@@ -66,6 +66,7 @@ export function ElementToolbar({ element: e }: { element: SceneElement }) {
   const all = <button type="button" className="ed-act" aria-disabled={single} onClick={() => (single ? toast('This video has only one scene.') : toAll())}><CopyPlus size={14} />Apply to all</button>;
   return <div className="ed-toolbar" role="toolbar" aria-label={`${e.name} options`}>
     {e.type === 'image' ? <><button type="button" className="ed-act" onClick={() => openTool('media')}><ArrowRightLeft size={14} />{e.clipAssetId ? 'Trim clip' : 'Replace'}</button>{e.clipAssetId && e.video && <Trim layer={e} video={e.video}/>}{all}{!e.clipAssetId && <><button type="button" className="ed-act" onClick={() => asBackground(e.assetId)}><LogOut size={14} />Set as BG</button><button type="button" onClick={() => openTool('ai','edit')} className="ed-act"><PencilSparkles size={14} aria-hidden="true" />AI Edit</button><button type="button" className="ed-act" onClick={() => openTool('ai','remove')}>Remove background</button></>}</>
+      : e.type === 'chart' ? <button type="button" className="ed-act" onClick={() => openTool('elements')}><ChartColumn size={14} aria-hidden="true" />Edit chart</button>
       : <ColorField compact label={e.type === 'text' ? 'Text color' : 'Shape color'} value={e.color} onChange={(color) => set({ color }, 'color')} />}
     {e.type === 'text' ? <TextTools element={e} set={set} /> : null}{e.type === 'image' ? null : all}<Motion />
     <Popover menu label={`More for ${e.name}`} className="ed-act" trigger={<Ellipsis size={16} />} width={200}>{(close) => { const then = (job: () => void) => () => { close(); job(); }; return <>

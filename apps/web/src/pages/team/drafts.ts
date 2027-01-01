@@ -1,5 +1,5 @@
 import { FRAME_SIZE, type Project } from '@openheygen/contracts';
-import { drawFrame, loadBrand, loadFrameFonts, loadFrameImages, sceneDuration, sceneInputHash, seenBySource, type StudioStore } from '@openheygen/studio-core';
+import { drawFrame, layerLetters, loadBrand, loadFrameFonts, loadFrameImages, sceneDuration, sceneInputHash, seenBySource, type StudioStore } from '@openheygen/studio-core';
 import { exportProject, importProject, parseProjectFile } from '../projects/project-file.ts';
 import { takeInputs } from '../common/projects.ts';
 import { request, saveLease, type Lease } from './client.ts';
@@ -44,7 +44,7 @@ export async function packageDraft(store:StudioStore,project:Project,lease?:Leas
   const context = canvas.getContext('2d');
   if (!context) throw Error('The browser could not paint the review. Close other tabs and try again.');
   await loadBrand(store,project.brandKitId,project.brandSnapshot);
-  await loadFrameFonts(project.scenes.map(s=>s.script+s.elements.flatMap(e=>e.type==='text' ? [e.text] : []).join('')).join(''));
+  await loadFrameFonts(project.scenes.map(s=>s.script+s.elements.map(layerLetters).join('')).join(''));
   const {images,missing} = await loadFrameImages(project,store);
   if (missing.length) throw Error('One or more pictures could not be opened. Replace them before sharing.');
   const previews = project.scenes.map((scene,i)=>{

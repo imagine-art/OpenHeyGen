@@ -5,6 +5,7 @@ import { useCollection } from '../../services.tsx';
 import { useState } from 'react';
 import { Section } from '../controls.tsx';
 import { pictureBox, useEditor } from '../context.tsx';
+import { ChartEditor, ChartTiles } from './chart.tsx';
 
 type Preset = Omit<TextElement, 'id' | 'type' | 'from' | 'to' | 'color'>;
 const base = { from: 0, to: 1 } as const; const id = () => crypto.randomUUID();
@@ -58,10 +59,12 @@ export default function ElementsPanel() {
   // Width and height in frame pixels. A line has round ends, so a thick one is a pill.
   const shapes: Array<[name: string, kind: ShapeElement['shape'], wide: number, high: number]> = [['Rectangle', 'rect', 320, 180], ['Square', 'rect', 200, 200], ['Tall Rectangle', 'rect', 160, 280], ['Circle', 'circle', 200, 200], ['Oval', 'circle', 320, 180], ['Pill', 'line', 320, 110], ['Line', 'line', 360, 6], ['Upright Line', 'line', 6, 360], ['Bar', 'rect', 480, 40]];
   return <>
+    {element?.type === 'chart' ? <ChartEditor key={element.id} layer={element} /> : null}
     {element && <LayerTiming layer={element} />}
     <Section title="Text"><div className="ed-grid2 ed-texts">{presets.map((p) => <button key={p.label} type="button" className={p.className} title="Double-click text on the canvas to edit it" onClick={() => add(p.make())}>{p.label}</button>)}</div></Section>
     <section className="ed-section"><div className="ed-section-head"><h3>Motion Elements</h3><button type="button" className="ed-showall" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? 'Show less' : 'Show all'}</button></div>
       <div className="ed-grid2 ed-motion">{cards.slice(0, expanded ? cards.length : 4).map(([label, picture, make]) => <button key={label} type="button" className="ed-shape ed-card-tile" title="Add animated layers" onClick={make}><span className={`ed-mo ed-mo-${picture}`} style={{ '--mark': accent } as CSSProperties} aria-hidden="true">{pictures[picture]}</span><em>{label}</em></button>)}</div></section>
+    <ChartTiles />
     <Section title="Shapes"><div className="ed-grid3">{shapes.map(([label, kind, wide, high]) => { const k = 46 / Math.max(wide, high); return <button key={label} type="button" className="ed-shape" aria-label={label} title={label} onClick={() => add(shape(kind, label, w(wide), h(high)))}><i style={{ width: Math.max(1.5, wide * k), height: Math.max(1.5, high * k), borderRadius: kind === 'circle' ? '50%' : kind === 'line' ? 99 : 1 }} aria-hidden="true" /></button>; })}</div></Section>
     {kit ? <Section title="Logo">{logo ? <button type="button" className="ed-tilebtn" onClick={() => add({ ...base, id: id(), type: 'image', name: 'Logo', assetId: logo.id, ...pictureBox(project, logo, 0.14), x: 0.82, y: 0.05 })}>Add the {kit.name} logo</button> : <p className="small muted">{kit.name} has no logo. <a href="#/brand">Add one in Brand kit</a>.</p>}</Section> : null}
   </>;

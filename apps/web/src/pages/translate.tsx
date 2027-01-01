@@ -1,3 +1,4 @@
+import { layerTexts } from '@openheygen/studio-core';
 import type { Project } from '@openheygen/contracts';
 import { Button, IconButton, Modal, Notice } from '@openheygen/ui-theme';
 import { ArrowRight, FilePenLine, Link2, SlidersHorizontal, X } from 'lucide-react';
@@ -106,7 +107,7 @@ function Translator({
     : undefined;
   const lines = copy ? translationLines(copy, includeLayers, draft.excluded) : [];
   const count = new Set(lines.map((l) => l.scene)).size;
-  const hasLayers = project?.scenes.some((s) => s.elements.some((el) => el.type === 'text' && el.text.trim()));
+  const hasLayers = project?.scenes.some((s) => s.elements.some((el) => layerTexts(el).some((t) => t.trim())));
   const selected = results.filter((r) => languages.includes(r.language));
   const pending = languages.filter((l) => !results.some((r) => r.language === l));
   const stale =
@@ -279,12 +280,12 @@ function Translator({
             ) : null}
             {hasLayers && includeLayers && <fieldset className="tr-layer-choices" disabled={task.busy||!!results.length}>
               <legend>Choose text to translate</legend>
-              {project.scenes.flatMap((scene,i)=>scene.elements.map(el=>el.type==='text' && el.text.trim() ?
+              {project.scenes.flatMap((scene,i)=>scene.elements.map(el=>layerTexts(el).some(t=>t.trim()) ?
                 <label className="pg-check" key={el.id}>
                   <input type="checkbox" checked={!draft.excluded?.includes(el.id)} onChange={e=>patch({
                     excluded:e.target.checked ? draft.excluded.filter(id=>id!==el.id) : [...draft.excluded,el.id]
                   })}/>
-                  <span>Scene {i+1} · {el.name||'Text'} · {el.text}</span>
+                  <span>Scene {i+1} · {el.name||'Text'} · {layerTexts(el).filter(t=>t.trim()).join(', ')}</span>
                 </label> : null))}
             </fieldset>}
             <div className="tr-end">

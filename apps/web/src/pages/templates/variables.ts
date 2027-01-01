@@ -1,5 +1,5 @@
 import type { Project, VoiceChoice } from '@openheygen/contracts';
-import { checkReferences, references, hasConsent, rebaseCues, type StudioStore } from '@openheygen/studio-core';
+import { checkReferences, references, hasConsent, rebaseCues, layerTexts, withLayerTexts, type StudioStore } from '@openheygen/studio-core';
 import Mustache from 'mustache';
 import { z } from 'zod';
 import { duplicateProject, templateCopy } from '../common/projects.ts';
@@ -39,7 +39,7 @@ const slot = (kind:string|undefined,name:string):Slot => ({
 export function fields(project:Project) {
   const slots=new Map<string,Slot>();
   for (const scene of project.scenes) {
-    for (const text of [scene.script,...scene.elements.flatMap(e=>e.type==='text'?[e.text]:[])]) {
+    for (const text of [scene.script,...scene.elements.flatMap(layerTexts)]) {
       for (const match of text.matchAll(field)) {
         const next=slot(match[1],match[2]!);
         const old=slots.get(next.key);
@@ -81,7 +81,7 @@ export function fill(project:Project, inputs:Inputs) {
       audioAssetId,captionTiming:audioAssetId ? scene.captionTiming : null,
       background:bg?{kind:'image',assetId:bg}:scene.background,
       elements:scene.elements.map((e,i)=>{
-        if (e.type==='text') return {...e,text:render(e.text)};
+        if (e.type==='text' || e.type==='chart') return withLayerTexts(e,layerTexts(e).map(render));
         const replacement=inputs.pictures['image:'+index+':'+i];
         return e.type==='image' && replacement ? {...e,assetId:replacement,clipAssetId:null,video:undefined}:e;
       }),

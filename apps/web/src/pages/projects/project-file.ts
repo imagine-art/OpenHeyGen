@@ -2,7 +2,7 @@
 import {
   MOTION_CURVES, PROJECT_SCHEMA_VERSION, readNotes, type Asset, type AssetKind, type Avatar, type Background, type LayerCue, type Project, type Scene, type SceneElement, type SceneTake, type VideoSettings, type VoiceChoice,
 } from '@openheygen/contracts';
-import { checkReferences, hasConsent, references, sceneInputHash, scriptTrack, seenBySource, validCaptionTiming, type StudioStore } from '@openheygen/studio-core';
+import { CHART_LIMIT, checkReferences, hasConsent, references, sceneInputHash, scriptTrack, seenBySource, validCaptionTiming, type StudioStore } from '@openheygen/studio-core';
 import { decodeEdition, projectBrand, remapEdition, validateFiles } from '../brand/portable.ts';
 import { projectAssetIds, takeInputs } from '../common/projects.ts';
 
@@ -129,13 +129,19 @@ function readElement(v: unknown, at: string): SceneElement {
     ...(e.cue === undefined ? {} : { cue: readCue(e.cue, at) }),
     ...readEffects(e, at), from: num(e.from, at, 0, 1), to: num(e.to, at, 0, 1), ...(e.hidden === undefined ? {} : { hidden: bool(e.hidden, at) }),
   };
-  switch (oneOf(e.type, at, ['text', 'shape', 'image'] as const)) {
+  switch (oneOf(e.type, at, ['text', 'shape', 'image', 'chart'] as const)) {
     case 'text': return {
       ...(e.font === undefined ? {} : {font: oneOf(e.font, at, ['Auto','Body','Title','Label','Studio','Serif','Mono'] as const)}),
       ...base, type: 'text', text: str(e.text, at, 20_000), color: color(e.color, at), size: num(e.size, at, 0, 10_000), weight: oneOf(e.weight, at, [400, 600, 800] as const),
       align: oneOf(e.align, at, ['left', 'center', 'right'] as const), ...(e.background === undefined ? {} : { background: color(e.background, at) }),
     };
     case 'shape': return { ...base, type: 'shape', shape: oneOf(e.shape, at, ['rect', 'circle', 'line'] as const), color: color(e.color, at) };
+    case 'chart': return {
+      ...base, type: 'chart', chart: oneOf(e.chart, at, ['columns', 'bars', 'line', 'donut'] as const), title: str(e.title, at, CHART_LIMIT.title),
+      rows: list(e.rows, `${at} row`, CHART_LIMIT.rows, (x, row) => { const r = obj(x, row); return { label: str(r.label, row, CHART_LIMIT.label), value: num(r.value, row, -CHART_LIMIT.value, CHART_LIMIT.value) }; }),
+      ...(e.prefix === undefined ? {} : { prefix: str(e.prefix, at, CHART_LIMIT.unit) }), ...(e.suffix === undefined ? {} : { suffix: str(e.suffix, at, CHART_LIMIT.unit) }),
+      color: color(e.color, at), ink: color(e.ink, at), ...(e.background === undefined ? {} : { background: color(e.background, at) }), ...(e.build === undefined ? {} : { build: bool(e.build, at) }),
+    };
     case 'image': return { ...base, type: 'image', assetId: id(e.assetId, at), ...(e.clipAssetId != null ? {clipAssetId:id(e.clipAssetId,at), ...(e.video === undefined ? {} : {video:readVideo(e.video,at)})} : {}) };
   }
 }

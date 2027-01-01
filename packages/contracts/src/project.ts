@@ -58,8 +58,21 @@ export interface ImageElement extends ElementBase {
   clipAssetId?: string | null;
   video?: VideoSettings;
 }
+export type ChartKind = 'columns' | 'bars' | 'line' | 'donut';
+export interface ChartRow { label: string; value: number }
+/** Drawn from its numbers. The sign and unit are kept apart, so the numbers can count up. */
+export interface ChartElement extends ElementBase {
+  type: 'chart'; chart: ChartKind; title: string; rows: ChartRow[];
+  prefix?: string; suffix?: string;
+  /** Columns, bars and lines. A donut has a fixed color for each part. */
+  color: string;
+  /** Title, names and numbers. */
+  ink: string; background?: string;
+  /** Grows when it appears. On unless this is false. */
+  build?: boolean;
+}
 /** Array order is paint order: the last element is on top. */
-export type SceneElement = TextElement | ShapeElement | ImageElement;
+export type SceneElement = TextElement | ShapeElement | ImageElement | ChartElement;
 
 export interface Word { text: string; start: number; end: number }
 /** Scene-relative seconds, stored separately from the generated take. */

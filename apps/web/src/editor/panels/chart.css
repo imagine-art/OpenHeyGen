@@ -1,0 +1,5 @@
+.ed-chart-tile { aspect-ratio: 16 / 10; align-content: center; gap: 6px; } .ed-chart-tile svg { width: 34px; height: 34px; } .ed-chart-tile em { font-size: 12.5px; font-style: normal; }
+.ed-chart-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.ed-chart-kinds button { min-height: 34px; padding: 0 2px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface); font-size: 12.5px; } .ed-chart-kinds button[aria-pressed='true'] { border-color: var(--ink); font-weight: 600; } .ed-chart-kinds button:disabled { opacity: .45; }
+.ed-chart textarea.input { min-height: 120px; resize: vertical; }
+.ed-chart .ed-switchrow { height: 36px; padding: 0; }

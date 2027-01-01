@@ -23,3 +23,17 @@ test('project backups preserve source trims, volume and typefaces and validate t
     expect(()=>parseProjectFile(JSON.stringify(file))).toThrow(/damaged/);
   }
 });
+
+test('a chart comes back from a project file, and damaged numbers are refused',async()=>{
+  const store=await openStore('chart-backup');
+  const p=createProject();
+  const chart={id:'c',type:'chart' as const,name:'Chart',chart:'donut' as const,title:'Costs',rows:[{label:'Rent',value:2.5},{label:'People',value:7}],prefix:'$',color:'#257de0',ink:'#191919',background:'#ffffff',build:false,x:0,y:0,w:1,h:1,from:0,to:1};
+  p.scenes[0]!.elements=[chart];
+  const raw=await (await exportProject(store,p)).text();
+  const {id:_,...rest}=chart;
+  expect((await importProject(store,raw)).project.scenes[0]!.elements[0]).toMatchObject(rest);
+  for (const broken of [{chart:'radar'},{rows:'2'},{rows:[{label:'a',value:'2'}]},{rows:[{label:'a',value:1e16}]},{rows:Array(25).fill({label:'a',value:1})},{rows:[{label:'x'.repeat(81),value:1}]},{prefix:'x'.repeat(9)},{ink:'red;'},{build:1}]) {
+    const file=JSON.parse(raw); Object.assign(file.project.scenes[0].elements[0],broken);
+    expect(()=>parseProjectFile(JSON.stringify(file)),JSON.stringify(broken)).toThrow(/damaged/);
+  }
+});

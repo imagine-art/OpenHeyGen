@@ -1,6 +1,6 @@
 /** Pictures for drawFrame, and small painted frames for thumbnails. */
 import { FRAME_SIZE, type Avatar, type Project, type Scene } from '@openheygen/contracts';
-import { assetKey, avatarKey, drawFrame, FrameVideo, layerTiming, visibleLayers, videoAt, isTakeCurrent, loadBrand, loadFrameFonts, sceneDuration, type FrameImages, type StudioStore } from '@openheygen/studio-core';
+import { assetKey, avatarKey, drawFrame, FrameVideo, layerTiming, visibleLayers, videoAt, isTakeCurrent, layerLetters, loadBrand, loadFrameFonts, sceneDuration, type FrameImages, type StudioStore } from '@openheygen/studio-core';
 import { useApp } from '../services.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -29,7 +29,7 @@ export function useFrameImages(store: StudioStore, project: Project, avatars: Av
       void decode(store, id).then((img) => { cache.current.set(id, img); if (img) setVersion((v) => v + 1); });
     }
   }, [store, byKey]);
-  const text = useMemo(() => [...new Set(project.scenes.flatMap((s) => [s.script, ...s.elements.map((e) => (e.type === 'text' ? e.text : ''))]).join(''))].join(''), [project.scenes]);
+  const text = useMemo(() => [...new Set(project.scenes.flatMap((s) => [s.script, ...s.elements.map(layerLetters)]).join(''))].join(''), [project.scenes]);
   useEffect(() => { let live = true; void Promise.all([loadFrameFonts(text),loadBrand(store,project.brandKitId,project.brandSnapshot).catch(()=>undefined)]).then(() => { if (live) setVersion((v) => v + 1); }); return () => { live = false; }; }, [text,store,project.brandKitId,project.brandSnapshot]);
   return useMemo(() => ({ get: (key) => cache.current.get(byKey.get(key) ?? '') ?? undefined }), [byKey, version]);
 }

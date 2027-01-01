@@ -1,4 +1,7 @@
 /** Plain-text search across scripts. What the user types is never treated as a pattern. */
+import type { SceneElement } from '@openheygen/contracts';
+import { layerTexts } from '@openheygen/studio-core';
+
 export interface SearchOptions { matchCase: boolean; wholeWord: boolean }
 export interface Hit { sceneId: string; scene: number; count: number; preview: string }
 
@@ -16,11 +19,11 @@ export function pattern(find: string, { matchCase, wholeWord }: SearchOptions): 
 }
 
 export interface Places { script: boolean; screen: boolean }
-export interface Searchable { id: string; script: string; elements?: readonly { type: string; text?: string }[] }
+export interface Searchable { id: string; script: string; elements?: readonly SceneElement[] }
 
 /** The pieces of one scene that hold words: what is spoken, and what is written on screen. */
 function texts(scene: Searchable, places: Places): string[] {
-  const written = places.screen ? (scene.elements ?? []).flatMap((e) => (e.type === 'text' && e.text ? [e.text] : [])) : [];
+  const written = places.screen ? (scene.elements ?? []).flatMap(layerTexts).filter(Boolean) : [];
   return places.script ? [scene.script, ...written] : written;
 }
 

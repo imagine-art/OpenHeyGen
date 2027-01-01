@@ -57,3 +57,13 @@ test('text on screen changes with the script, or on its own', () => {
   replaceInScenes(state, ids, 'Acme', 'Globex', plain);
   expect(scripts(state)[0]).toBe('Globex speaks');
 });
+
+test('the title and names of a chart change too, and never grow past their limit', () => {
+  const { state, ids } = editor('Quiet');
+  const chart = { id: 'c', type: 'chart' as const, name: 'Chart', chart: 'bars' as const, title: 'Acme sales', rows: [{ label: 'Acme north', value: 2 }, { label: 'South', value: 3 }], color: '#257de0', ink: '#191919', x: 0, y: 0, w: 1, h: 1, from: 0, to: 1 };
+  state.addElements(ids[0]!, [chart]);
+  expect(findHits(state.getSnapshot().project.scenes, 'acme', plain)).toMatchObject([{ count: 2 }]);
+  replaceInScenes(state, ids, 'Acme', 'Globex', plain);
+  expect(state.getSnapshot().project.scenes[0]!.elements[0]).toMatchObject({ title: 'Globex sales', rows: [{ label: 'Globex north', value: 2 }, { label: 'South', value: 3 }] });
+  expect(() => replaceInScenes(state, ids, 'South', 'x'.repeat(81), plain)).toThrow('too long');
+});

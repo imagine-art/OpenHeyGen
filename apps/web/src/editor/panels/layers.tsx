@@ -1,13 +1,13 @@
 import type { SceneElement } from '@openheygen/contracts';
 import { Button, IconButton } from '@openheygen/ui-theme';
-import { ArrowDown, ArrowUp, CircleUserRound, Eye, EyeOff, GripVertical, Image, Shapes, Trash2, Type, Wallpaper } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChartColumn, CircleUserRound, Eye, EyeOff, GripVertical, Image, Shapes, Trash2, Type, Wallpaper } from 'lucide-react';
 import { useRef, useState, type PointerEvent } from 'react';
 import { useAssetUrl } from '../../services.tsx';
 import { useEditor } from '../context.tsx';
 import { LayerTiming } from '../layer-timing.tsx';
 import { AVATAR } from '../state.ts';
 
-const ICONS = { text: Type, shape: Shapes, image: Image } as const;
+const ICONS = { text: Type, shape: Shapes, image: Image, chart: ChartColumn } as const;
 export default function LayersPanel() {
   const { state, snap, scene, sceneIndex, element, avatars, openTool } = useEditor(); const { elements, background: bg } = scene; const list = useRef<HTMLOListElement>(null);
   const [drop, setDrop] = useState<{ id: string; at: number } | null>(null);
