@@ -160,7 +160,7 @@ npm run render -- video.render.json result.webm
 
 Keep the terminal open and the computer awake. The command starts an isolated, headless Chrome session with the production Studio compositor. Playback and recording take roughly the length of the video. You can leave the original Studio tab. Press Control-C to cancel. No port is opened. The runner intercepts its own requests for the local build and blocks external requests. A completed export goes to the destination you selected and an existing file is never replaced.
 
-If you see a plan mismatch, use the same Studio build, restore missing fonts on the computer and prepare a new job. A damaged job or missing permission record must be corrected in Studio. The file size limit is 350 MB. A WebM export streams to the browser's private storage as it is muxed, so a long project needs free disk space rather than memory; native MP4 recording still holds the whole recording in memory, so split those projects into shorter parts if Chrome runs out of memory. MP4 and WebM availability depends on the local browser.
+If you see a plan mismatch, use the same Studio build, restore missing fonts on the computer and prepare a new job. A damaged job or missing permission record must be corrected in Studio. The file size limit is 350 MB. Both WebM and native MP4 exports stream to the browser's private storage as they are produced, so a long project needs free disk space rather than memory; a browser that offers no private storage keeps the whole file in memory, so split those projects into shorter parts if Chrome runs out of memory. MP4 and WebM availability depends on the local browser.
 
 For multiple projects, save a separate render file for each one and follow the batch instructions below.
 
