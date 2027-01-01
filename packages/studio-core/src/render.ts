@@ -1,4 +1,5 @@
 import { checkReferences, references } from './permissions.ts';
+import { streamRecording, type RecordingStream } from './recorder-stream.ts';
 import type { ExportFormat } from './api.ts';
 import { layerTiming, isVisible } from './layer-timing.ts';
 /** Preview and export. Both run the same player, so what you see is what you get. */
@@ -493,7 +494,7 @@ export async function renderProject({ store, project, signal, onProgress, format
     const player = await loadForExport({ canvas, project, store, signal, output: (a) => a.destination, hooks: { strict: true } });
     try {
       const durationSec = player.timeline.duration;
-      const blob = await encoder.encodeWebm({
+      const { blob } = await encoder.encodeWebm({
         canvas, mode, durationSec, signal, onProgress,
         mix: (a) => player.mix(a), draw: (sec) => player.drawExportFrame(sec),
       });
@@ -514,9 +515,13 @@ async function loadForExport(options: LoadOptions & { signal: AbortSignal }): Pr
   return cancellable(options.signal, loading);
 }
 
+// 6 Mbit of video plus 160 kbit of audio, which is what the recorder is asked for below. Only a
+// hint for how much room private storage needs, so an estimate is enough.
+const RECORDING_BYTES_PER_SECOND = 770_000;
+
 async function recordProject({ store, project, signal, onProgress }: RenderOptions, canvas: HTMLCanvasElement, type: string): Promise<RenderResult> {
   let player: Player | undefined; let recorder: MediaRecorder | undefined; let sound: MediaStreamAudioDestinationNode | undefined; let picture: MediaStream | undefined;
-  const chunks: Blob[] = [];
+  let stream: RecordingStream | undefined; let saved = false;
   let finish!: () => void; let fail!: (error: Error) => void;
   const ended = new Promise<void>((resolve, reject) => { finish = resolve; fail = reject; });
   ended.catch(() => undefined);
@@ -532,7 +537,8 @@ async function recordProject({ store, project, signal, onProgress }: RenderOptio
     });
     picture = canvas.captureStream(30);
     recorder = new MediaRecorder(new MediaStream([...picture.getVideoTracks(), ...sound!.stream.getAudioTracks()]), { mimeType: type, videoBitsPerSecond: 6_000_000, audioBitsPerSecond: 160_000 });
-    recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    // The recording leaves memory as it is produced: private storage when the browser has room for it.
+    stream = await streamRecording(recorder, player.timeline.duration * RECORDING_BYTES_PER_SECOND, type);
     recorder.onerror = () => fail(new Error('The browser stopped recording. Close other tabs and try again.'));
     await cancellable(signal, player.play(() => recorder!.start(1000)));
     document.addEventListener('visibilitychange', onVisibility);
@@ -543,12 +549,16 @@ async function recordProject({ store, project, signal, onProgress }: RenderOptio
     await cancellable(signal, stopped);
     const mimeType = (recorder.mimeType || type).split(';')[0]!;
     const durationSec = player.timeline.duration;
-    const recorded = new Blob(chunks, { type: mimeType });
+    const recorded = await stream.finish(mimeType);
+    saved = true;
     if (!recorded.size) throw new Error('The browser returned an empty recording. Try again, or use another browser.');
     await checkReferences(store, references(project));
     onProgress?.(1);
     return { blob: mimeType === 'video/webm' ? await addWebmDuration(recorded, durationSec) : recorded, mimeType, durationSec };
   } finally {
+    stream?.detach();
+    // A cancelled or failed export must not leave a half-written file in private storage.
+    if (stream && !saved) await stream.discard().catch(() => undefined);
     document.removeEventListener('visibilitychange', onVisibility);
     if (recorder && recorder.state !== 'inactive') { recorder.ondataavailable = null; recorder.stop(); }
     for (const track of [...(picture?.getTracks() ?? []), ...(sound?.stream.getTracks() ?? [])]) track.stop();

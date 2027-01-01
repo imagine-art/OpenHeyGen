@@ -1,6 +1,8 @@
 /** Clocked WebM export. Drawing a slow frame must never move the following cue. */
+import { OpusFeed } from './encode-audio.ts';
 import { cancellable, throwIfCancelled } from './errors.ts';
-import { FPS, muxWebm, PACKET_MS, SAMPLE_RATE, type OpusAudio, type WebmVideo } from './webm-writer.ts';
+import { MemorySink, openDiskExport } from './export-sink.ts';
+import { FPS, SAMPLE_RATE, WebmStreamWriter, type Bytes } from './webm-stream.ts';
 
 const AUDIO: AudioEncoderConfig = { codec: 'opus', sampleRate: SAMPLE_RATE, numberOfChannels: 2, bitrate: 128_000 };
 type VideoMode = VideoEncoderConfig | 'webp';
@@ -48,46 +50,10 @@ export async function webmMode(width: number, height: number): Promise<VideoMode
   return keyframe(canvas).then(() => 'webp' as const, () => null);
 }
 
-function copy(chunk: EncodedAudioChunk | EncodedVideoChunk) {
+function copy(chunk: EncodedVideoChunk): Bytes {
   const data = new Uint8Array(chunk.byteLength);
   chunk.copyTo(data);
   return data;
-}
-
-async function encodeAudio(buffer: AudioBuffer, signal: AbortSignal): Promise<OpusAudio> {
-  const packets: OpusAudio['packets'] = [];
-  let head: OpusAudio['head'] | undefined;
-  let failure: DOMException | undefined;
-  const encoder = new AudioEncoder({
-    error: (e) => { failure = e; },
-    output: (chunk, meta) => {
-      const desc = meta?.decoderConfig?.description;
-      if (desc) head = ArrayBuffer.isView(desc) ? new Uint8Array(desc.buffer, desc.byteOffset, desc.byteLength).slice() : new Uint8Array(desc).slice();
-      packets.push(copy(chunk));
-    },
-  });
-  try {
-    encoder.configure(AUDIO);
-    const left = buffer.getChannelData(0), right = buffer.getChannelData(1);
-    const frames = SAMPLE_RATE * PACKET_MS / 1000;
-    // A final packet of silence covers the Opus lookahead even if flush() doesn't pad it.
-    for (let i = 0; i < buffer.length + frames; i += frames) {
-      throwIfCancelled(signal);
-      if (failure) throw failure;
-      const data = new Float32Array(frames * 2);
-      for (let j = 0; j < frames && i + j < buffer.length; j++) {
-        data[2 * j] = left[i + j]!;
-        data[2 * j + 1] = right[i + j]!;
-      }
-      const packet = new AudioData({ data, format: 'f32', timestamp: (i / frames) * PACKET_MS * 1000,
-        numberOfFrames: frames, numberOfChannels: 2, sampleRate: SAMPLE_RATE });
-      try { encoder.encode(packet); } finally { packet.close(); }
-      if (encoder.encodeQueueSize >= 50) await new Promise((resolve) => setTimeout(resolve, 0));
-    }
-    await cancellable(signal, encoder.flush());
-    if (!head) throw new Error('The browser returned no Opus audio header.');
-    return { head, packets };
-  } finally { if (encoder.state !== 'closed') encoder.close(); }
 }
 
 interface ExportFrames {
@@ -100,19 +66,47 @@ interface ExportFrames {
   onProgress?: (fraction: number) => void;
 }
 
-export async function encodeWebm({ canvas, mode, durationSec, signal, mix, draw, onProgress }: ExportFrames): Promise<Blob> {
+/** A generous guess at the finished size, so an export refuses private storage that is nearly full. */
+const BYTES_PER_SECOND = 800_000;
+/** Frames the sink may still be writing while the encoder moves on. */
+const PENDING_WRITES = 8;
+
+/**
+ * Encodes the project clock into WebM. A browser with private storage receives each cluster on disk
+ * while the next frame is drawn, so a long export no longer has to fit in memory; without it the
+ * whole file stays in memory, as it always did.
+ */
+export async function encodeWebm({ canvas, mode, durationSec, signal, mix, draw, onProgress }: ExportFrames): Promise<{ blob: Blob; streamed: boolean }> {
   const { width, height } = canvas;
   const context = new OfflineAudioContext(2, Math.ceil(durationSec * SAMPLE_RATE), SAMPLE_RATE);
-  const audio = await encodeAudio(await cancellable(signal, mix(context)), signal);
-  const video: WebmVideo[] = [];
-  let failure: DOMException | undefined;
-  const encoder = mode === 'webp' ? null : new VideoEncoder({
-    error: (e) => { failure = e; },
-    output: (chunk) => video.push({ ms: Math.round(chunk.timestamp / 1000), key: chunk.type === 'key', data: copy(chunk) }),
-  });
+  const feed = new OpusFeed(await cancellable(signal, mix(context)), signal);
+  const disk = await openDiskExport(Math.ceil(durationSec * BYTES_PER_SECOND));
+  const sink = disk?.sink ?? new MemorySink();
+  let failure: unknown;
+  let encoder: VideoEncoder | undefined;
   try {
-    if (mode !== 'webp') encoder!.configure(mode);
+    const head = await feed.start();
+    throwIfCancelled(signal);
+    const writer = new WebmStreamWriter(sink, { width, height, durationSec, audio: head, source: feed });
+    await writer.start();
+    // The encoder hands frames over synchronously, so writes are chained; the loop drains the chain.
+    let writes = Promise.resolve();
+    let pending = 0, encoded = 0;
+    const fail = (error: unknown) => { failure ??= error; };
+    const push = (frame: { ms: number; key: boolean; data: Bytes }) => {
+      pending++;
+      writes = writes.then(() => writer.pushVideo(frame)).then(
+        () => { pending--; },
+        (error: unknown) => { pending--; fail(error); },
+      );
+    };
+    encoder = mode === 'webp' ? undefined : new VideoEncoder({
+      error: (error) => fail(error),
+      output: (chunk) => { encoded++; push({ ms: Math.round(chunk.timestamp / 1000), key: chunk.type === 'key', data: copy(chunk) }); },
+    });
+    if (encoder) encoder.configure(mode as VideoEncoderConfig);
     let index = 0;
+    let still: Bytes | undefined;
     for (const frame of frameTimes(durationSec)) {
       throwIfCancelled(signal);
       if (failure) throw failure;
@@ -123,14 +117,32 @@ export async function encodeWebm({ canvas, mode, durationSec, signal, mix, draw,
         try { encoder.encode(image, { keyFrame: index % FPS === 0 }); } finally { image.close(); }
         if (encoder.encodeQueueSize >= 8) await cancellable(signal, encoder.flush());
       } else if (changed || index % FPS === 0) {
-        const data = changed || !video.length ? await cancellable(signal, keyframe(canvas)) : video[video.length - 1]!.data;
-        video.push({ ms: Math.round(frame.timestamp / 1000), key: true, data });
+        still = changed || !still ? await cancellable(signal, keyframe(canvas)) : still;
+        push({ ms: Math.round(frame.timestamp / 1000), key: true, data: still });
       }
+      // Keep memory flat even when the sink is slower than the codec.
+      while (pending > PENDING_WRITES) await new Promise((resolve) => setTimeout(resolve, 4));
       if (++index % 3 === 0) onProgress?.(frame.timestamp / (durationSec * 1e6));
     }
     if (encoder) await cancellable(signal, encoder.flush());
-    if (encoder && video.length !== index) throw new Error('The browser skipped video frames. Close other tabs and try again.');
+    await writes;
+    if (failure) throw failure;
+    if (encoder && encoded !== index) throw new Error('The browser skipped video frames. Close other tabs and try again.');
     throwIfCancelled(signal);
-    return muxWebm({ width, height, durationSec, audio, video });
-  } finally { if (encoder && encoder.state !== 'closed') encoder.close(); }
+    const written = await writer.finish();
+    await feed.finish();
+    if (disk) {
+      const file = await disk.finish();
+      if (file.size !== written.bytes) throw new Error('The browser did not finish writing the export file.');
+      return { blob: file, streamed: true };
+    }
+    if ((sink as MemorySink).byteLength !== written.bytes) throw new Error('The export file did not match the muxer output.');
+    return { blob: (sink as MemorySink).blob('video/webm'), streamed: false };
+  } catch (error) {
+    await disk?.discard();
+    throw error;
+  } finally {
+    if (encoder && encoder.state !== 'closed') encoder.close();
+    feed.close();
+  }
 }
