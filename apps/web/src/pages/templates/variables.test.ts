@@ -55,3 +55,10 @@ test('versions are immutable snapshots with permission and file checks before re
   await store.projects.remove(two.id);
   await expect(saveRevision(store,source,two)).rejects.toThrow(/deleted/);
 });
+
+test.each(['नाम','নাম','பெயர்','ชื่อ','نام','نام\u200cخانوادگی','क्\u200dष'])('a field named [%s] is asked for and filled',(name)=>{
+  const source=draftProject({scripts:['Hello ['+name+'] welcome']});
+  expect(fields(source)).toEqual([{key:'value:'+name,label:name,kind:'text'}]);
+  expect(()=>makeCopy(source,blank)).toThrow(/Check/);
+  expect(makeCopy(source,{...blank,values:{['value:'+name]:'Asha'}}).scenes[0]?.script).toBe('Hello Asha welcome');
+});

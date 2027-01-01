@@ -24,7 +24,7 @@ export function versions(all:Edition[], project:Edition) {
 
 // Translate only named brackets into generated Mustache slots. Scripts, text and
 // replacements are always data. Neither template directives nor property paths run.
-const field = /\[(?:(text|script|number|date):)?([\p{L}\p{N}_][\p{L}\p{N} _-]{0,79})\]/giu;
+const field = /\[(?:(text|script|number|date):)?([\p{L}\p{N}_][\p{L}\p{M}\p{N}\u200C\u200D _-]{0,79})\]/giu;
 const validators = {
   text:z.string().trim().min(1).max(400),
   script:z.string().trim().min(1).max(4000),

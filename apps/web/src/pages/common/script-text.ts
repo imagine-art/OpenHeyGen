@@ -2,8 +2,8 @@
 import { tokenize } from '@openheygen/studio-core';
 
 const WORDS_PER_SCENE = 70;
-/** A full stop ends a sentence only before a space, so "3.5" and "example.com" stay whole. Full-width marks need none. */
-const SENTENCE = /[^]*?(?:[.!?]+["'”’)]*(?=\s|$)|[。！？]+["'”’)」』）]*|$)\s*/g;
+/** A full stop ends a sentence only before a space, so "3.5" and "example.com" stay whole. Full-width, Urdu, Arabic and Indic marks need none. */
+const SENTENCE = /[^]*?(?:[.!?]+["'”’)]*(?=\s|$)|[。！？۔؟।॥]+["'”’)」』）]*|$)\s*/g;
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', lrm: '', rlm: '' };
 const decodeEntities = (text: string) => text.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (all, name: string) => {
   if (name[0] !== '#') return ENTITIES[name] ?? all;

@@ -4,7 +4,8 @@ import type { Entry, Term } from './terms.ts';
 
 // One pass keeps replacements from being reinterpreted as other terms.
 type Replacement = (original:string)=>string;
-const key = (text:string) => text.normalize('NFC').toLowerCase();
+// Lowercasing İ gives i and a combining dot, which no longer matches İ. Put it back.
+const key = (text:string) => text.normalize('NFC').toLowerCase().replaceAll('i\u0307','İ');
 function replacer(table:Map<string,Replacement>) {
   if (!table.size) return (text: string) => text;
   const forms = new Set([...table.keys()].flatMap(s=>[s,s.normalize('NFD')]));

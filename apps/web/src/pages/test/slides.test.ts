@@ -51,3 +51,10 @@ test('PDF fallback preserves each source page through reordering and exclusion',
   expect(result.slides[1]?.excluded).toBe(true);
   expect(moved.slides[0]?.page).toBeUndefined();
 });
+
+test.each([
+  ['یہ پہلا جملہ ہے جو مکمل ہے۔', 'یہ دوسرا جملہ ہے جو مکمل ہے۔', 'یہ تیسرا جملہ ہے جو مکمل ہے۔'],
+  ['यह पहला वाक्य है जो पूरा है।', 'यह दूसरा वाक्य है जो पूरा है।', 'यह तीसरा वाक्य है जो पूरा है।'],
+])('a first line that is a whole sentence stays in the narration: %s', (...lines) => {
+  expect(extractNotes(lines.join('\n')).slides[0]!.script).toBe(lines.join(' '));
+});

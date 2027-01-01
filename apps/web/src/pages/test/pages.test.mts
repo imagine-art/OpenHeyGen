@@ -183,3 +183,19 @@ it('never says 60 minutes, 24 hours or 7 days ago', () => {
   expect([59, 60, 3590, 3600, 86_000, 86_400, 600_000, 604_800].map(ago)).toEqual(['just now', '1 minute ago', '59 minutes ago', '1 hour ago', '23 hours ago', 'yesterday', '6 days ago', 'last week']);
 });
 it('formats names and times', () => { expect(fileName('My / video: 1', 'mp4')).toBe('My-video-1.mp4'); expect(relativeTime(0, 7_200_000)).toBe('2 hours ago'); });
+
+describe('sentence marks outside English and Chinese', () => {
+  it.each([
+    ['Urdu', 'یہ ایک جملہ ہے جو اردو میں لکھا گیا ہے۔'],
+    ['Urdu question', 'کیا یہ جملہ اردو میں لکھا گیا ہے؟'],
+    ['Hindi', 'यह एक वाक्य है जो हिंदी में लिखा गया है।'],
+    ['verse', 'यह एक पंक्ति है जो श्लोक के अंत में आती है॥'],
+  ])('splits a long %s script between sentences', (_, sentence) => {
+    const text = Array(30).fill(sentence).join(' ');
+    const scenes = chunkSentences(text);
+    expect(scenes.length).toBeGreaterThan(1);
+    expect(scenes.join(' ')).toBe(text);
+    expect(scenes.every((scene) => scene.endsWith(sentence))).toBe(true);
+    expect(parseScript(`1\n00:00:01,000 --> 00:00:09,000\n${text}`, 'a.srt')).toEqual(scenes);
+  });
+});

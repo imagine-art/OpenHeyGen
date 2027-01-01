@@ -49,3 +49,13 @@ test('template edits do not mutate the original', () => {
   expect(t.template).toBe(true);
   expect(t.id).not.toBe(p.id);
 });
+
+test.each(['İstanbul', 'İstanbul'.normalize('NFD'), 'DİYARBAKIR'])('glossary rules match %s, which has a dotted capital I', (word) => {
+  const t = newTerm([], word.normalize('NFC'), false);
+  t.say = [{ language: '', text: 'spoken', id: 'a' }];
+  t.translate = [{ language: 'Dutch', text: 'kept', id: 'b' }];
+  expect(pronunciations([t])(`Say “${word}” now`)).toBe('Say “spoken” now');
+  const { inputs, restore } = protectTranslation([t], 'Dutch', [`Visit ${word}`]);
+  expect(inputs[0]).not.toContain(word);
+  expect(restore(inputs[0]!, 0)).toBe('Visit kept');
+});

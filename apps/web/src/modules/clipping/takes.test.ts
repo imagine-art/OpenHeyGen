@@ -22,3 +22,7 @@ test('cut and restore a whole timed word without mutating the source or moving t
   expect(()=>shotTimeline({...shot,removed:new Set([0,1,2])},2)).toThrow();
   expect(timedWords([{text:'Here',timestamp:[.1,null]},{text:'now',timestamp:[.3,.8]}],1)[0]?.end).toBe(.3);
 });
+test.each(['ہے۔', 'ہے؟', 'है।', 'है॥'])('a clip caption ends after %s',(end)=>{
+  const rows=phrases([{start:0,end:.5,text:end,speaker:''},{start:.5,end:1,text:'next',speaker:''}],new Set());
+  expect(rows.map(row=>row.text)).toEqual([end,'next']);
+});

@@ -59,3 +59,8 @@ test('millisecond rounding keeps very short cues positive and ordered', () => {
   const srt=subtitles([{start:0,end:.0002,text:'one'},{start:.0002,end:.0011,text:'two'}]);
   expect(readTimed(srt,'voice.srt',1)).toEqual([{start:0,end:.001,text:'one'},{start:.001,end:.002,text:'two'}]);
 });
+
+test.each(['ہے۔', 'ہے؟', 'है।', 'है॥'])('a transcript row ends after %s', (end) => {
+  const parts = [{ text: end, timestamp: [0, 1] }, { text: ' next', timestamp: [1, 2] }] as Parameters<typeof toCues>[0];
+  expect(toCues(parts, 2).map((row) => row.text)).toEqual([end, 'next']);
+});
