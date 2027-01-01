@@ -493,7 +493,7 @@ export async function renderProject({ store, project, signal, onProgress, format
     const player = await loadForExport({ canvas, project, store, signal, output: (a) => a.destination, hooks: { strict: true } });
     try {
       const durationSec = player.timeline.duration;
-      const blob = await encoder.encodeWebm({
+      const { blob } = await encoder.encodeWebm({
         canvas, mode, durationSec, signal, onProgress,
         mix: (a) => player.mix(a), draw: (sec) => player.drawExportFrame(sec),
       });
