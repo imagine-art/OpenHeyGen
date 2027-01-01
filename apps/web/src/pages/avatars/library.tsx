@@ -64,6 +64,12 @@ export function useFavorites() {
   };
 }
 
+/** A bundled portrait gets a new ID when it is saved, so its star has to move with it. */
+export function moveFavorite(from: string, to: string) {
+  const ids = favorites.get();
+  if (ids.includes(from)) favorites.set(ids.map(id => id === from ? to : id));
+}
+
 export function Favorite({ person }: { person: { id: string; name: string } }) {
   const active = favorites.use().includes(person.id);
   const { toast } = useApp();

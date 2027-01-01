@@ -318,3 +318,21 @@ test('the vertical showcase starts the agent with its own frame size',async()=>{
  expect(project.scenes[0]?.background.kind).toBe('image');
  expect(load.mock.calls.filter(([url])=>url==='./showcase/hero-ocean.avif')).toHaveLength(1);
 });
+
+test('a favorite photo presenter stays a favorite once saved to the library', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(new Blob(['face'], { type: 'image/jpeg' }), { headers: { 'Content-Type': 'image/jpeg' } }));
+  localStorage.setItem('ov.avatar.favorites', JSON.stringify(['illustrated-Sage']));
+  await import('../pages/avatars.tsx');
+  await open('#/avatars?tab=public');
+  const star = () => one('button[aria-label="Favorite Mina"]');
+  await act(async () => (await star()).click()); expect((await star()).getAttribute('aria-pressed')).toBe('true');
+  await act(async () => (await until('Mina', () => [...document.querySelectorAll<HTMLButtonElement>('.cw-photo > button:not(.avatar-star)')].find((b) => b.textContent === 'Mina'))).click());
+  await act(async () => (await one<HTMLInputElement>('.hg-starter input[type=radio]')).click());
+  await act(async () => (await one<HTMLInputElement>('.hg-starter input[type=checkbox]')).click());
+  await press('Save and use avatar');
+  const avatar = await until('the saved presenter', async () => (await store.avatars.list())[0]);
+  await until('the dialog to close', () => !document.querySelector('.hg-starter'));
+  await act(async () => { location.hash = '#/avatars?tab=public'; });
+  await until('the star on the saved copy', async () => (await star()).getAttribute('aria-pressed') === 'true');
+  expect(JSON.parse(localStorage.getItem('ov.avatar.favorites')!)).toEqual(['illustrated-Sage', avatar.id]);
+}, 20_000);

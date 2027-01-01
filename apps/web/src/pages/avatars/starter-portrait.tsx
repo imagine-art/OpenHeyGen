@@ -4,6 +4,7 @@ import {createPortal} from 'react-dom';
 import {useApp} from '../../services.tsx';
 import {useTask} from '../common/use-task.ts';
 import {ConsentFields,consentFrom,NO_CONSENT} from './consent.tsx';
+import {moveFavorite} from './library.tsx';
 import {starterPhoto,type Starter} from './starters.ts';
 import './starter-portrait.css';
 
@@ -22,6 +23,8 @@ export function StarterPortrait({person,onPick,close}:{person:Starter;onPick:(id
     signal.throwIfAborted();
     await store.avatars.put({id,starterId:person.id,photoAssetId:asset.id,name:person.name,consent,createdAt:Date.now()});
    }catch(error){await store.assets.remove(asset.id);throw error}
+   // The portrait is saved by now. A full browser store must not report that it failed.
+   try{moveFavorite('starter-'+person.id,id)}catch{}
    onPick(id);close();
  });
  return createPortal(<Modal title={'Save the portrait of '+person.name} open onClose={()=>{if(!task.busy)close()}}>
