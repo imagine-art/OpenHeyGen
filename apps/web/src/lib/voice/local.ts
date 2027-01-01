@@ -1,6 +1,6 @@
 import { ProviderError, type ProviderAdapter, type RunContext, type Voice, type VoiceLab } from '@openheygen/contracts';
 import { decodeAudio, encodeWav } from '@openheygen/studio-core';
-import { createStore, del, get, set, values } from 'idb-keyval';
+import { clear, createStore, del, get, set, values } from 'idb-keyval';
 import { announceWithdrawal, watchVoiceWithdrawals, withdrawalKey } from './withdrawal.ts';
 
 export const localVoiceId = 'chatterbox';
@@ -16,6 +16,7 @@ interface Profile extends Delivery {
 
 // Project exports carry a voice ID only. Samples are separate from transferable media.
 const profiles = createStore('ov-local-voices', 'profiles');
+export const clearLocalVoices = () => clear(profiles);
 const withdrawn = new Set<string>();
 const key = (id: string) => withdrawalKey(localVoiceId, id);
 function isRevoked(id: string) {
