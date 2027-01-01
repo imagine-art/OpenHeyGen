@@ -36,6 +36,11 @@ export function joinWords(words: readonly string[]): string {
   return words.reduce((line, w) => (line && needsSpace(line, w) ? `${line} ${w}` : line + w), '');
 }
 
+/** Puts wrapped lines back into one, without a space where the script has none. */
+export function joinLines(text: string): string {
+  return joinWords(text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean));
+}
+
 /** Direction of the first letter, the same rule browsers use for dir="auto". */
 export function isRtl(text: string): boolean {
   for (const ch of text) if (LETTER.test(ch)) return RTL.test(ch);

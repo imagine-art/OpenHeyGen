@@ -6,7 +6,7 @@ export { createProject, createScene, hasConsent, isSilentScene, migrateProject, 
 export { voiceLocale } from './voice-locale.ts';
 export { setPronouncer, spokenText, voiceInputs, isTakeCurrent, sceneInputHash, seenBySource, takeResolution } from './hash.ts';
 export { chunkScript, estimateSpeechSeconds } from './speech.ts';
-export { joinWords, tokenize } from './text.ts';
+export { joinLines, joinWords, tokenize } from './text.ts';
 export { decodeAudio, encodeWav, padAudio, splitAudio, type DecodeAudio, type DecodedAudio } from './audio.ts';
 export { CancelledError, isCancelled, SceneProblemError } from './errors.ts';
 export { estimateScene, generateScene, generationProblems, isGeneratedAsset, usesMotion, type GenerateExtras } from './generate.ts';

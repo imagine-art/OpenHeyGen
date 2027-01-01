@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { frame, issue, limit, minimum, renderClips } from './clip.ts';
-import { highlights } from './segments.ts';
+import { captions, highlights } from './segments.ts';
 import { initialClips, type Shot } from './takes.ts';
 
 const media = {name:'Test.webm',blob:new Blob(),width:960,height:540,video:true,seconds:121};
@@ -9,6 +9,13 @@ const shot:Shot = {
   ...initialClips, width:720,height:1280,end:1,style:1,focus:80,
   words:[{start:0,end:1,text:'Opening'},{start:60,end:61,text:'The right ingredients'}],
 };
+
+test('a two line caption gets a space only in scripts that use them', () => {
+  const srt = (text: string) => captions(`1\r\n00:00:01,000 --> 00:00:03,000\r\n${text}\r\n`).map((cue) => cue.text);
+  expect(srt('今天天气很好\r\n我们去公园')).toEqual(['今天天气很好我们去公园']);
+  expect(srt('<i>こんにちは、</i>\r\n<i>皆さん</i>')).toEqual(['こんにちは、皆さん']);
+  expect(srt('Hello\r\nthere &amp;\r\nwelcome')).toEqual(['Hello there & welcome']);
+});
 
 test('the crop slider only moves the cropped axis', () => {
   expect(frame(doc)).toMatchObject({width:720,height:1280,position:{x:.8,y:.5},axis:'horizontal'});

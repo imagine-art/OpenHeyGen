@@ -1,5 +1,5 @@
 /** Turns pasted text and script files into one script per scene. */
-import { tokenize } from '@openheygen/studio-core';
+import { joinLines, tokenize } from '@openheygen/studio-core';
 
 const WORDS_PER_SCENE = 70;
 /** A full stop ends a sentence only before a space, so "3.5" and "example.com" stay whole. Full-width marks need none. */
@@ -12,7 +12,7 @@ const decodeEntities = (text: string) => text.replace(/&(#x[\da-f]+|#\d+|[a-z]+)
 });
 
 export function paragraphs(text: string): string[] {
-  return text.replace(/\r\n?/g, '\n').split(/\n\s*\n/).map((p) => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  return text.replace(/\r\n?/g, '\n').split(/\n\s*\n/).map((p) => joinLines(p).replace(/\s+/g, ' ').trim()).filter(Boolean);
 }
 /** Groups sentences, for text that has no paragraph breaks of its own. */
 export function chunkSentences(text: string, maxWords = WORDS_PER_SCENE): string[] {
@@ -32,7 +32,7 @@ export function parseScript(text: string, name = ''): string[] {
       const lines = block.split('\n'); const at = lines.findIndex((l) => l.includes('-->'));
       return at < 0 ? [] : lines.slice(at + 1);
     });
-    return chunkSentences(decodeEntities(spoken.join(' ').replace(/<[^>]*>|\{\\[^}]*\}/g, '')).replace(/\s+/g, ' '));
+    return chunkSentences(joinLines(decodeEntities(spoken.join('\n').replace(/<[^>]*>|\{\\[^}]*\}/g, ''))).replace(/\s+/g, ' '));
   }
   if (/\.(md|markdown)$/i.test(name)) return paragraphs(clean.replace(/!\[[^\]]*\]\((?:[^()\n]|\([^()\n]*\))*\)/g, '').replace(/\[([^\]]*)\]\((?:[^()\n]|\([^()\n]*\))*\)/g, '$1').replace(/^#{1,6}\s.*$/gm, '\n').replace(/^[ \t]*([-*_])([ \t]*\1){2,}[ \t]*$/gm, '\n').replace(/^[ \t]*[-*+>][ \t]+/gm, '').replace(/(\*\*|__|`)/g, ''));
   return paragraphs(clean);

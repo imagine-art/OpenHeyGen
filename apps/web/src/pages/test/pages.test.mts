@@ -164,6 +164,16 @@ describe('scripts', () => {
   it('reads subtitle character codes as characters', () => {
     expect(parseScript('WEBVTT\n\n00:01.000 --> 00:02.000\nTom &amp; Jerry&nbsp;&#39;live&#x27; &lt;now&gt; &unknown;', 'a.vtt')).toEqual(["Tom & Jerry 'live' <now> &unknown;"]);
   });
+  it('adds no space where a line wraps in a script written without spaces', () => {
+    expect(parseScript('今天天气很好，\r\n我们去公园\n散步。')).toEqual(['今天天气很好，我们去公园散步。']);
+    expect(parseScript('- 東京へ\n  行きます。', 'a.md')).toEqual(['東京へ行きます。']);
+    expect(parseScript('1\n00:00:01,000 --> 00:00:02,000\n<i>今天天气很好，</i>\n{\\an8}\n我们去公园\n\n2\n00:00:02,000 --> 00:00:03,000\n散步。\n', 'a.srt')).toEqual(['今天天气很好，我们去公园散步。']);
+    expect(parseScript('WEBVTT\n\n00:01.000 --> 00:02.000\nสวัสดี\nครับ', 'a.vtt')).toEqual(['สวัสดีครับ']);
+  });
+  it('keeps a space where a line wraps in other scripts', () => {
+    expect(parseScript('안녕하세요\n여러분')).toEqual(['안녕하세요 여러분']);
+    expect(parseScript('Hello\n世界 and\nfriends')).toEqual(['Hello 世界 and friends']);
+  });
   it('reads the words of Markdown links, not their addresses', () => {
     expect(parseScript('See [our guide](https://example.com/a_(b)) today. ![logo](logo.png)', 'a.md')).toEqual(['See our guide today.']);
   });

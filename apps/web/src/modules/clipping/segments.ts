@@ -1,5 +1,5 @@
 import MiniSearch from 'minisearch';
-import { wrapText } from '@openheygen/studio-core';
+import { joinLines, wrapText } from '@openheygen/studio-core';
 
 export interface Cue {
   start: number;
@@ -25,9 +25,9 @@ export function captions(text: string): Cue[] {
             {
               start,
               end,
-              text: m[3]!
+              text: joinLines(m[3]!
                 .replace(/<[^>]+>/g, '')
-                .replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&')
+                .replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&'))
                 .replace(/\s+/g, ' ')
                 .trim(),
             },
