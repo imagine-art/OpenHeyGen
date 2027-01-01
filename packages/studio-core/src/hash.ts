@@ -11,7 +11,9 @@ export async function hashBlob(blob: Blob): Promise<string> { return sha256(awai
 type Pronouncer = (text:string,language?:string,provider?:string)=>string;
 let pronounce:Pronouncer=(text)=>text;
 export function setPronouncer(apply:Pronouncer){pronounce=apply;}
-export const spokenText = (scene: Scene): string => pronounce(scene.script,scene.language,scene.voice?.providerId).replace(/\r\n?/g, '\n').trim();
+/** The language a scene speaks in: its own, or the voice's when it has none. */
+export const speechLanguage = (scene: Pick<Scene, 'language' | 'voice'>): string | undefined => scene.language || scene.voice?.language;
+export const spokenText = (scene: Scene): string => pronounce(scene.script,speechLanguage(scene),scene.voice?.providerId).replace(/\r\n?/g, '\n').trim();
 
 export function tuningKey({ stability, similarityBoost, style, useSpeakerBoost }: VoiceTuning) {
   return JSON.stringify([stability, similarityBoost, style, useSpeakerBoost]);

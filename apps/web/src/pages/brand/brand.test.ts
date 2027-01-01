@@ -37,6 +37,14 @@ test('undo, redo and a branched edit keep old versions and their files alive',as
   expect(await store.brandKits.get(kit.id)).toMatchObject({revision:3,name:'Tree',following:[]});
 });
 
+test('a project file keeps the language of each chosen voice', async () => {
+  const store = await openStore('voice-language-file');
+  const project = createProject();
+  project.scenes[0]!.voice = { providerId: 'cloud', voiceId: 'es-1', name: 'Lucia', speed: 1, volume: 1, language: 'Spanish' };
+  const text = await (await exportProject(store, project)).text();
+  expect(parseProjectFile(text).project.scenes[0]!.voice?.language).toBe('Spanish');
+});
+
 test('a saved project freezes the kit and restores its own font even after the kit is replaced', async()=>{
   const store=await openStore('brand-copy');
   const kit:BrandKit = {...newKit('Map',['#112233']),fonts:{Title:{id:'font',name:'Georgia'}}};

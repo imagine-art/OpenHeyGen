@@ -52,7 +52,7 @@ export function DataNote({ stage }: { stage: Stage }) {
   return <p className="small muted">Uses {name}. {dataSent}{location === 'remote' ? ' This may be charged to your account there.' : ''}</p>;
 }
 
-export function voiceChoice(providerId: string, voice: Voice): VoiceChoice { return { providerId, voiceId: voice.id, name: voice.name, speed: 1, volume: 1 }; }
+export function voiceChoice(providerId: string, voice: Voice): VoiceChoice { return { providerId, voiceId: voice.id, name: voice.name, speed: 1, volume: 1, ...(voice.language ? { language: voice.language } : {}) }; }
 /** Licence limits of what the sources have installed. Asking is free and starts no work. */
 export function useLicences(sources: Array<BoundProvider | null>): string[] {
   const [found, setFound] = useState<string[]>([]);

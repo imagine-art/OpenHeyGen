@@ -148,7 +148,8 @@ function readVoice(v: unknown, at: string): VoiceChoice {
       style: num(t.style, at, 0, 1), useSpeakerBoost: bool(t.useSpeakerBoost, at),
     } }),
     ...(c.pitch === undefined ? {} : { pitch: num(c.pitch, at, -6, 6) }),
-    ...(c.pauseSec === undefined || c.pauseSec === 0 ? {} : { pauseSec: num(c.pauseSec, at, 0.1, 3) }) };
+    ...(c.pauseSec === undefined || c.pauseSec === 0 ? {} : { pauseSec: num(c.pauseSec, at, 0.1, 3) }),
+    ...(c.language === undefined ? {} : { language: str(c.language, at, 200) }) };
 }
 const DAY = 86_400;
 function readTake(v: unknown, at: string): SceneTake {

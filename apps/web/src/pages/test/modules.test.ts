@@ -6,6 +6,7 @@ import { readPptx } from '../slides/read.ts';
 import { protectTranslation, pronunciations } from '../glossary/apply.ts';
 import { newTerm } from '../glossary/terms.ts';
 import { draftProject, templateCopy } from '../common/projects.ts';
+import { createScene, setPronouncer, speechLanguage, spokenText, voiceInputs } from '@openheygen/studio-core';
 
 test('PPTX uses deck order and speaker notes, leaving the visible heading in place', async () => {
   const xml = (s: string) => strToU8(s);
@@ -40,6 +41,26 @@ test('pronunciations match word boundaries and translation tokens survive only v
   const { inputs, restore } = protectTranslation([t], 'Dutch', ['Hello A.B']);
   expect(restore(inputs[0]!.replace('Hello', 'Hallo'), 0)).toBe('Hallo Naam');
   expect(() => restore('Hallo', 0)).toThrow();
+});
+test('a scene without its own language uses the voice language for pronunciation', () => {
+  const term = newTerm([], 'Nova', false);
+  term.say = [
+    { language: '', text: 'No vah', id: 'all' },
+    { language: 'Spanish', text: 'No ba', id: 'es' },
+    { language: 'Italian', text: 'No va', id: 'it' },
+  ];
+  const voice = { providerId: 'cloud', voiceId: 'v', name: 'V', speed: 1, volume: 1, language: 'Spanish' };
+  const scene = { ...createScene(), script: 'Nova', voice };
+  setPronouncer((text, language) => pronunciations([term], language)(text));
+  try {
+    expect(speechLanguage(scene)).toBe('Spanish');
+    expect(spokenText(scene)).toBe('No ba');
+    // A scene language wins over the voice language, and no language at all uses the all-languages rule.
+    expect(spokenText({ ...scene, language: 'Italian' })).toBe('No va');
+    expect(spokenText({ ...scene, voice: { ...voice, language: undefined } })).toBe('No vah');
+    // A different voice language changes the spoken text, so a saved take is no longer current.
+    expect(voiceInputs({ ...scene, voice: { ...voice, language: undefined } })).not.toEqual(voiceInputs(scene));
+  } finally { setPronouncer((text) => text); }
 });
 test('template edits do not mutate the original', () => {
   const p = draftProject({ scripts: ['Foo'] });

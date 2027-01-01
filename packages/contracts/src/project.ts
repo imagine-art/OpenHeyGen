@@ -7,7 +7,11 @@ export const FRAME_SIZE: Record<Aspect, { width: number; height: number }> = {
 };
 
 export interface VoiceTuning { stability: number; similarityBoost: number; style: number; useSpeakerBoost: boolean }
-export interface VoiceChoice { tuning?: VoiceTuning; pitch?: number; pauseSec?: number; providerId: string; voiceId: string; name: string; speed: number; volume: number }
+export interface VoiceChoice {
+  tuning?: VoiceTuning; pitch?: number; pauseSec?: number; providerId: string; voiceId: string; name: string; speed: number; volume: number;
+  /** Language the voice speaks. Glossary rules use it when a scene has no language of its own. */
+  language?: string;
+}
 export type Background = { kind: 'color'; color: string } | { kind: 'image'; assetId: string };
 /** full = photo fills the frame, circle = round cut-out, closeup = zoomed on the face. */
 export type Animation = 'none' | 'fade' | 'rise' | 'slide' | 'grow';

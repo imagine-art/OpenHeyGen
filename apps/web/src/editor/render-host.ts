@@ -1,6 +1,6 @@
 /** Loaded only by the local runner in its isolated browser, with no account, provider or studio credentials. */
 import type { BrandKit, Consent } from '@openheygen/contracts';
-import { exportFormats, hasConsent, openStore, renderProject, setPronouncer, type ExportFormat } from '@openheygen/studio-core';
+import { exportFormats, hasConsent, openStore, renderProject, setPronouncer, speechLanguage, type ExportFormat } from '@openheygen/studio-core';
 import { download } from '../pages/common/format.ts';
 import { MAX_FILE_BYTES, parseProjectData, toBlob } from '../pages/projects/project-file.ts';
 import { FORMAT, fontRoles, renderPlan } from './render-file.ts';
@@ -41,7 +41,7 @@ async function render(file: File, mode: string, status: HTMLElement) {
   const readings=new Map<string,string>();
   project.scenes.forEach((s,i)=>{
     const text=meta.pronunciation[i];
-    if (typeof text==='string') readings.set(JSON.stringify([s.script,s.language,s.voice?.providerId]),text);
+    if (typeof text==='string') readings.set(JSON.stringify([s.script,speechLanguage(s),s.voice?.providerId]),text);
   });
   setPronouncer((text,language,provider)=>readings.get(JSON.stringify([text,language,provider])) ?? text);
   const plan=await renderPlan(store,project,format);
