@@ -18,11 +18,17 @@ type PitchProcessor = (audio: DecodedAudio, semitones: number, signal: AbortSign
 let shiftPitch: PitchProcessor | undefined;
 export function setPitchProcessor(processor?: PitchProcessor) { shiftPitch = processor; }
 
+/**
+ * "Really…?" and "“Wait…” she said" pause after the closing mark. If the text were split at the pause itself, the next
+ * part would begin with a stray "?" or quote, and the words that come back would not match the script for captions.
+ */
+const PAUSE_THEN_CLOSE = /(…+)((?:[.!?,;:。！？，；：、،؛)\]」』）”»]|["'’](?=[\s\p{P}]|$))+)/gu;
+
 /** Split before applying provider limits so only the final chunk of a phrase gets silence. */
 export function voicePhrases(text: string, pauseSec: number | undefined, limits: ChunkLimits) {
   if (pauseSec && (!Number.isFinite(pauseSec) || pauseSec < .1 || pauseSec > 3))
     throw Error('Choose a pause between 0.1 and 3 seconds.');
-  const lines = pauseSec ? text.split(/…+/u) : [text];
+  const lines = pauseSec ? text.replace(PAUSE_THEN_CLOSE, '$2$1').split(/…+/u) : [text];
   return lines.flatMap((line, index) => {
     const chunks = chunkScript(line, limits);
     return chunks.map((text, at) => ({

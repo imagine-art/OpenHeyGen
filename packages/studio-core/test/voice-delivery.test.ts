@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { expect, test } from 'vitest';
-import { generateScene, isTakeCurrent, openStore, setPitchProcessor, voicePhrases } from '../src/index.ts';
+import { generateScene, isTakeCurrent, openStore, scriptTrack, setPitchProcessor, voicePhrases } from '../src/index.ts';
 import { fakeDecode, fakeFace, fakeVoice, seed } from './helpers.ts';
 
 test('the last chunk before an inline pause alone receives silence', () => {
@@ -8,6 +8,28 @@ test('the last chunk before an inline pause alone receives silence', () => {
   expect(parts).toEqual([{text:'One',after:0}, {text:'two',after:.4}, {text:'Three',after:.4}]);
   expect(voicePhrases('One… two', undefined, {maxChars:20,maxSeconds:Infinity})).toEqual([{text:'One… two',after:0}]);
   expect(() => voicePhrases('A… B', 9, {maxChars:20,maxSeconds:Infinity})).toThrow(/0.1/);
+});
+
+test('a closing mark after the pause stays with the words before it', () => {
+  const limits = {maxChars:500, maxSeconds:Infinity};
+  expect(voicePhrases('"Wait…" she said. Really…? Yes.', 1, limits)).toEqual([{text:'"Wait"',after:1}, {text:'she said. Really?',after:1}, {text:'Yes.',after:0}]);
+  expect(voicePhrases('今天很好…。再见。', 1, limits).map(p=>p.text)).toEqual(['今天很好。','再见。']);
+  expect(voicePhrases('Stop…). Go on.', 1, limits).map(p=>p.text)).toEqual(['Stop).','Go on.']);
+  // An opening quote or an apostrophe belongs to the words after the pause.
+  expect(voicePhrases('He said… "Go" and… \'tis done.', 1, limits).map(p=>p.text)).toEqual(['He said','"Go" and',"'tis done."]);
+  expect(voicePhrases('"Wait…" she said.', undefined, limits)).toEqual([{text:'"Wait…" she said.',after:0}]);
+});
+
+test.each(['"Wait…" she said.', 'Really…? Yes, really.', '今天很好…。再见。'])('captions wait through the pause when a closing mark follows it: %s', async (script) => {
+  const store = await openStore('direction-closing-' + script);
+  const scene = await seed(store, {script});
+  scene.voice!.pauseSec = 3;
+  const take = await generateScene({store, scene, signal:new AbortController().signal, voice:fakeVoice({seconds:()=>1}).bound,
+    talkingPhoto:fakeFace({location:'browser'}).bound, resolution:'480p', decodeAudio:fakeDecode});
+  expect(take.durationSec).toBe(5); // one second of speech, three of silence, one of speech
+  const track = scriptTrack({...scene, take});
+  expect(track.words.at(-1)!.start).toBeGreaterThanOrEqual(4);
+  expect(track.words.map(w=>w.text).join(' ')).toBe(script.replace('很好', ' 很好').replace('再见', ' 再见'));
 });
 
 test('studio embeds actual silence and updates caption offsets while reusing the original voice', async () => {
