@@ -2,7 +2,7 @@
 import { strToU8, zipSync } from 'fflate';
 import { expect, test, vi } from 'vitest';
 import { selectedSlides, uploaded } from '../slides/outline.ts';
-import { readPptx } from '../slides/read.ts';
+import { documentNotes, readPptx } from '../slides/read.ts';
 
 vi.mock('../common/photo.ts', () => ({ cleanPicture: async (picture: Blob) => picture }));
 
@@ -35,4 +35,41 @@ test('of several pictures on a slide the largest is used, and the rest is report
   const [, slide] = await readPptx(deck, new AbortController().signal);
   expect(slide!.picture).toMatchObject({ type: 'image/jpeg', size: 'a much larger photo'.length });
   expect(slide!.omissions).toEqual(['1 extra or unsupported picture']);
+});
+
+const one = (slide: string) => zipSync({
+  'ppt/presentation.xml': strToU8('<p:presentation xmlns:p="urn:p" xmlns:r="urn:r"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst></p:presentation>'),
+  'ppt/_rels/presentation.xml.rels': strToU8(rels(['rId1', 'slide', 'slides/slide1.xml'])),
+  'ppt/slides/slide1.xml': strToU8(page(slide)),
+});
+const word = async (body: string) => {
+  const spaces = 'xmlns:w="urn:w" xmlns:mc="urn:mc" xmlns:wps="urn:wps" xmlns:v="urn:v"';
+  const file = new File([zipSync({ 'word/document.xml': strToU8(`<w:document ${spaces}><w:body>${body}</w:body></w:document>`) }) as Uint8Array<ArrayBuffer>], 'notes.docx');
+  return documentNotes(file, new AbortController().signal, () => {});
+};
+
+test('a line break inside a title keeps the words on both sides apart', async () => {
+  // What PowerPoint saves for "Quarterly report", Shift+Enter, "Spring 2026".
+  const title = '<p:sp><p:nvSpPr><p:nvPr><p:ph type="ctrTitle"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:pPr algn="ctr"/>'
+    + '<a:r><a:rPr lang="en-US"/><a:t>Quarterly </a:t></a:r><a:r><a:t>report</a:t></a:r><a:br><a:rPr lang="en-US"/></a:br><a:r><a:t>Spring 2026</a:t></a:r>'
+    + '</a:p><a:p><a:r><a:t>By the numbers</a:t></a:r></a:p></p:txBody></p:sp>';
+  const [slide] = await readPptx(one(title), new AbortController().signal);
+  expect(slide!.text).toBe('Quarterly report\nSpring 2026\nBy the numbers');
+  expect(slide!.script).toBe(slide!.text);
+});
+
+test('a tab and a line break in a Word document keep words apart, and tab stops add nothing', async () => {
+  const notes = await word(
+    '<w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="2880"/></w:tabs></w:pPr><w:r><w:t>Speaker:</w:t></w:r><w:r><w:tab/><w:t>Amina</w:t></w:r></w:p>'
+    + '<w:p><w:r><w:t>First line</w:t><w:br/><w:t>second line</w:t></w:r></w:p>');
+  expect(notes).toBe('Speaker: Amina\nFirst line\nsecond line');
+});
+
+test('a text box in a Word document is read once, after the paragraph it is anchored to', async () => {
+  const box = '<w:txbxContent><w:p><w:r><w:t>Remember the launch date.</w:t></w:r></w:p></w:txbxContent>';
+  // Word saves every text box as a drawing and again as a picture for older versions.
+  const notes = await word(
+    `<w:p><w:r><w:t>Welcome everyone.</w:t></w:r><w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><wps:txbx>${box}</wps:txbx></w:drawing></mc:Choice>`
+    + `<mc:Fallback><w:pict><v:textbox>${box}</v:textbox></w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p><w:p><w:r><w:t>Thank you.</w:t></w:r></w:p>`);
+  expect(notes).toBe('Welcome everyone.\nRemember the launch date.\nThank you.');
 });

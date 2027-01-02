@@ -26,20 +26,35 @@ const xml = (buf: Uint8Array) => {
   return doc;
 };
 const tags = (e: Document | Element, name: string) => Array.from(e.getElementsByTagNameNS('*', name));
+const within = (e: Element, name: string) => {
+  for (let up = e.parentElement; up; up = up.parentElement) if (up.localName === name) return up;
+  return null;
+};
+/** The lines of one paragraph as they are read. A line break starts a new line and a tab keeps two words apart. */
+function lines(paragraph: Element): string[] {
+  let text = '';
+  const walk = (node: Element) => {
+    for (const child of Array.from(node.children)) {
+      const name = child.localName;
+      // A text box holds paragraphs of its own, and Word saves it a second time for older versions. The settings list tab stops, not typed tabs.
+      if (name === 'p' || name === 'Fallback' || name === 'pPr') continue;
+      if (name === 't') text += child.textContent;
+      else if (name === 'br' || name === 'cr') text += '\n';
+      else if (name === 'tab') text += ' ';
+      else walk(child);
+    }
+  };
+  walk(paragraph);
+  return text.split('\n').map((line) => line.trim());
+}
 const paragraphs = (doc: Document) =>
   tags(doc, 'p')
     .filter((p) => {
-      let shape = p.parentElement;
-      while (shape && shape.localName !== 'sp') shape = shape.parentElement;
-      const ph = shape?.getElementsByTagNameNS('*', 'ph')[0];
+      if (within(p, 'Fallback')) return false;
+      const ph = within(p, 'sp')?.getElementsByTagNameNS('*', 'ph')[0];
       return !['sldNum', 'dt', 'hdr', 'ftr'].includes(ph?.getAttribute('type') ?? '');
     })
-    .map((p) =>
-      tags(p, 't')
-        .map((t) => t.textContent)
-        .join('')
-        .trim(),
-    )
+    .flatMap(lines)
     .filter(Boolean)
     .join('\n');
 const relId = (e: Element, key: string) => e.getAttribute('r:' + key) ?? '';
