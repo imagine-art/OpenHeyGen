@@ -1,7 +1,7 @@
 import type { Project, SceneElement } from '@openheygen/contracts';
 import { describe, expect, test } from 'vitest';
 import { splitAudio, encodeWav, padAudio, type DecodedAudio } from '../src/audio.ts';
-import { assetKey, avatarBox, avatarCrop, avatarKey, captionLines, containRect, coverCrop, drawFrame, fitText, layerFrame, isVisible, LINE_HEIGHT, wrapText } from '../src/compose.ts';
+import { assetKey, avatarBox, avatarCrop, avatarKey, captionLines, containRect, coverCrop, drawFrame, fitText, layerFrame, isVisible, LINE_HEIGHT, readingOrder, wrapText } from '../src/compose.ts';
 import { createProject, createScene } from '../src/project.ts';
 import { pickRecordingType } from '../src/render.ts';
 import { buildTimeline, clipIndexAt, speechRanges } from '../src/timeline.ts';
@@ -71,6 +71,50 @@ test('the frame painter clears a manually timed caption at its exact end', () =>
   expect(wordsAt(1)).toEqual([]);
   expect(wordsAt(1.2)).toEqual(['text:Second.']);
   expect(wordsAt(3)).toEqual([]);
+});
+
+/** The caption words of one frame from left to right, with the direction each was painted in. */
+function captionOnScreen(script: string) {
+  const painted: Array<{ word: string; x: number; direction: unknown }> = [];
+  const target: Record<string, unknown> = { canvas: { width: 1280, height: 720 }, measureText: (t: string) => ({ width: t.length * 10 }) };
+  const ctx = new Proxy(target, {
+    get: (t, k: string) => t[k] ?? ((...a: unknown[]) => { if (k === 'fillText') painted.push({ word: String(a[0]), x: Number(a[1]), direction: t.direction }); }),
+    set: (t, k: string, v) => { t[k] = v; return true; },
+  }) as unknown as CanvasRenderingContext2D;
+  drawFrame(ctx, { ...createProject('16:9'), aiLabel: false, scenes: [{ ...createScene(), script }] }, 0, 0.1, new Map());
+  painted.sort((a, b) => a.x - b.x);
+  return { words: painted.map((p) => p.word), direction: (word: string) => painted.find((p) => p.word === word)!.direction };
+}
+describe('captions that mix reading directions', () => {
+  test('an English name inside Hebrew reads left to right', () => {
+    const { words, direction } = captionOnScreen('אני אוהב New York מאוד');
+    expect(words).toEqual(['מאוד', 'New', 'York', 'אוהב', 'אני']);
+    expect([direction('New'), direction('אני')]).toEqual(['ltr', 'rtl']);
+  });
+  test('Arabic after an English first word reads right to left', () => {
+    expect(captionOnScreen('Google يساعدنا في البحث').words).toEqual(['Google', 'البحث', 'في', 'يساعدنا']);
+  });
+  test('a number stays with the name before it', () => {
+    expect(captionOnScreen('اشتريت iPhone 15 أمس').words).toEqual(['أمس', 'iPhone', '15', 'اشتريت']);
+  });
+  test('a number between Arabic words follows the line', () => {
+    expect(captionOnScreen('عام 2024 جديد').words).toEqual(['جديد', '2024', 'عام']);
+    expect(captionOnScreen('Hello مرحبا 15 عالم end').words).toEqual(['Hello', 'عالم', '15', 'مرحبا', 'end']);
+  });
+  test('a lone mark joins the words around it only when they agree', () => {
+    expect(captionOnScreen('قال Tom & Jerry هنا').words).toEqual(['هنا', 'Tom', '&', 'Jerry', 'قال']);
+    expect(captionOnScreen('قال Tom & هنا').words).toEqual(['هنا', '&', 'Tom', 'قال']);
+  });
+  test('a caption in one direction is placed as before', () => {
+    expect(captionOnScreen('One two three').words).toEqual(['One', 'two', 'three']);
+    expect(captionOnScreen('مرحبا بكم جميعا').words).toEqual(['جميعا', 'بكم', 'مرحبا']);
+  });
+  test('a run that reads against the line keeps the space it had', () => {
+    const line = captionLines(['אני', 'New', 'York', 'מאוד'], 1000, measureAt(10))[0]!;
+    const placed = readingOrder(line, ['אני', 'New', 'York', 'מאוד'], true);
+    expect(placed.map((w) => w.x)).toEqual([0, 45, 20, 65]);
+    expect(placed.map((w) => w.rtl)).toEqual([true, false, false, true]);
+  });
 });
 
 test('drawFrame paints background, avatar, elements, captions, then the AI label', () => {

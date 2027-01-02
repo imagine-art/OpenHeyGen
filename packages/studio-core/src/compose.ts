@@ -335,8 +335,9 @@ function drawCaption(ctx: Ctx, scene: Scene, aspect: Aspect, settings: CaptionSe
   ctx.direction = rtl ? 'rtl' : 'ltr';
   lines.forEach((line, row) => {
     const left = (frame.width - Math.min(line.width,maxWidth)) / 2; const y = top + lineHeight * (row + 0.5);
-    for (const { index, x, width: w } of line.words) {
+    for (const { index, x, width: w, rtl: wordRtl } of readingOrder(line, words, rtl)) {
       const at = rtl ? left + line.width - x - w : left + x;
+      ctx.direction = wordRtl ? 'rtl' : 'ltr';
       if (style.outline) { ctx.strokeStyle = 'rgba(0, 0, 0, 0.88)'; ctx.lineWidth = size * 0.2; ctx.strokeText(words[index]!, at, y, maxWidth); }
       ctx.fillStyle = index === spoken ? style.highlight : style.color;
       ctx.fillText(words[index]!, at, y, maxWidth);
@@ -345,6 +346,32 @@ function drawCaption(ctx: Ctx, scene: Scene, aspect: Aspect, settings: CaptionSe
   ctx.restore();
 }
 interface CaptionLine { width: number; words: Array<{ index: number; x: number; width: number }> }
+/**
+ * Each word is painted on its own, so the browser cannot put a line in reading order. A run of words that reads
+ * against the line, such as an English name in Arabic, keeps its own order in the space it takes.
+ * x counts from the edge where the line starts.
+ */
+export function readingOrder(line: CaptionLine, words: readonly string[], rtl: boolean): Array<CaptionLine['words'][number] & { rtl: boolean }> {
+  const dirs = wordDirections(line.words.map((w) => words[w.index]!), rtl);
+  return line.words.map((word, i) => {
+    if (dirs[i] === rtl) return { ...word, rtl };
+    let first = i; let last = i;
+    while (first > 0 && dirs[first - 1] !== rtl) first--;
+    while (last < dirs.length - 1 && dirs[last + 1] !== rtl) last++;
+    const a = line.words[first]!; const b = line.words[last]!;
+    return { ...word, x: a.x + b.x + b.width - word.x - word.width, rtl: !rtl };
+  });
+}
+/** The Unicode rules, one word at a time: a number follows the word before it, a lone mark follows its neighbours when they agree. */
+function wordDirections(words: readonly string[], rtl: boolean): boolean[] {
+  let before = rtl;
+  const known = words.map((word) => (/\p{L}/u.test(word) ? (before = isRtl(word)) : /\p{N}/u.test(word) ? before : null));
+  return known.map((dir, i) => {
+    if (dir !== null) return dir;
+    const prev = known.slice(0, i).findLast((d) => d !== null) ?? rtl; const next = known.slice(i + 1).find((d) => d !== null) ?? rtl;
+    return prev === next ? prev : rtl;
+  });
+}
 export function captionLines(words: readonly string[], maxWidth: number, measure: Measure): CaptionLine[] {
   const lines: CaptionLine[] = []; const space = measure(' ');
   words.forEach((word, index) => {
