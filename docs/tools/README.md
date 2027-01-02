@@ -51,6 +51,7 @@ Select a scene before opening a panel. Some panels also have a library you can u
 | [Layers](layers.md) | Arrange layers, time them to spoken words and set keyframes |
 | [Interactivity](interactivity.md) | Branch between scenes or build a quiz |
 | [Scene comments](comments.md) | Exchange feedback in a project file |
+| [Script review sheet](script-review.md) | Have someone edit the scripts in a spreadsheet, then choose which changes to keep |
 
 ## Make assets and manage your library
 
