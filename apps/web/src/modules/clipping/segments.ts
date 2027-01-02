@@ -1,5 +1,6 @@
 import MiniSearch from 'minisearch';
 import { wrapText } from '@openheygen/studio-core';
+import { decodeEntities } from '../../pages/common/script-text.ts';
 
 export interface Cue {
   start: number;
@@ -11,6 +12,14 @@ const seconds = (t: string) =>
     .replace(',', '.')
     .split(':')
     .reduce((n, part) => 60 * n + Number(part), 0);
+/**
+ * What a cue says. Styling tags, the times inside a karaoke line and position codes such as {\an8} are not words.
+ * Character codes are read after the tags are gone, so "&lt;b&gt;" stays as the text "<b>".
+ */
+const spoken = (cue: string) =>
+  decodeEntities(cue.replace(/<\/?[a-z][^>]*>|<\d[\d:.]*>|\{\\[^}]*\}/gi, ''))
+    .replace(/\s+/g, ' ')
+    .trim();
 export function captions(text: string): Cue[] {
   return text
     .replace(/\r/g, '')
@@ -25,11 +34,7 @@ export function captions(text: string): Cue[] {
             {
               start,
               end,
-              text: m[3]!
-                .replace(/<[^>]+>/g, '')
-                .replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&')
-                .replace(/\s+/g, ' ')
-                .trim(),
+              text: spoken(m[3]!),
             },
           ]
         : [];
