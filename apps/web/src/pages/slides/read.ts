@@ -1,5 +1,6 @@
 import { unzipSync, strFromU8 } from 'fflate';
 import { cleanPicture } from '../common/photo.ts';
+import { pdfText } from './pdf-text.ts';
 
 export interface Slide {
   text: string;
@@ -153,7 +154,7 @@ export async function readDeck(file: File, signal: AbortSignal, progress: (label
       signal.throwIfAborted();
       progress(`Reading page ${i} of ${doc.numPages}`);
       const page = await doc.getPage(i);
-      const script = (await page.getTextContent()).items.flatMap(t=>'str' in t ? [t.str] : []).join(' ').trim();
+      const script = pdfText((await page.getTextContent()).items.filter(item => 'str' in item));
       if (textOnly) {
         slides.push({script,text:''});
         page.cleanup();
