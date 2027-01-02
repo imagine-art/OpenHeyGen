@@ -46,6 +46,7 @@ Select a scene before opening a panel. Some panels also have a library you can u
 | [Elements](elements.md) | Add a title or shape |
 | [Music](music.md) | Mix a background track with the narration |
 | [Captions](captions.md) | Style subtitles and export timed text |
+| [Chapters](chapters.md) | Copy a list of chapter times for a video description |
 | [Screen Recorder](screen-recorder.md) | Add a screen demonstration to a scene |
 | [Templates](templates.md) | Apply a layout or insert a sequence |
 | [Layers](layers.md) | Arrange layers, time them to spoken words and set keyframes |

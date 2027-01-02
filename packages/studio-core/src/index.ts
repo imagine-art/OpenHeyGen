@@ -12,6 +12,7 @@ export { CancelledError, isCancelled, SceneProblemError } from './errors.ts';
 export { estimateScene, generateScene, generationProblems, isGeneratedAsset, usesMotion, type GenerateExtras } from './generate.ts';
 export { buildSrt, subtitleText, CAPTION_STYLES, estimateWords, sceneDuration, sceneWords, recordingCues, validCaptionTiming, sceneCues, cueText, timedCues } from './captions.ts';
 export { waveform, moveCaption, snapCaption, captionAudio } from './waveform.ts';
+export { buildChapters, chapterList, chapterProblem, chaptersVtt, sceneHeading, CHAPTER_RULES, type Chapter } from './chapters.ts';
 export { cueForTiming, layerForScript, layerTiming, rebaseCues, scriptTrack, setLayerCue, visibleLayers, type ScriptTrack } from './layer-timing.ts';
 export { AI_LABEL, assetKey, avatarBox, avatarKey, drawFrame, layerFrame, wrapText, FRAME_FONT_FAMILY, FRAME_FONT_NAME, layerFont, loadFrameFonts } from './compose.ts';
 export { motionAt, restingMotion } from './motion.ts';

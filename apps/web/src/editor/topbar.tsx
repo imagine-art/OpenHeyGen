@@ -1,8 +1,9 @@
 import type { Aspect } from '@openheygen/contracts';
 import { buildSrt, scriptTrack } from '@openheygen/studio-core';
 import { Button, IconButton, Modal, Notice } from '@openheygen/ui-theme';
-import { Captions, Check, CircleHelp, CloudAlert, CloudCheck, CloudUpload, Clapperboard, Copy, FileDown, Image, Languages, Menu, MessageSquare, PanelLeft, Pencil, Redo2, Smartphone, Search, Trash2, Undo2, UserRoundPlus } from 'lucide-react';
+import { Captions, Check, CircleHelp, CloudAlert, CloudCheck, CloudUpload, Clapperboard, Copy, FileDown, Image, Languages, ListOrdered, Menu, MessageSquare, PanelLeft, Pencil, Redo2, Smartphone, Search, Trash2, Undo2, UserRoundPlus } from 'lucide-react';
 import { lazy, Suspense, useCallback, useState } from 'react';
+import { ChaptersDialog } from './chapters.tsx';
 import { CoverPicker } from './cover-picker.tsx';
 import { download, fileName } from '../pages/common/format.ts';
 import { duplicateProject, openNew, patchProjects } from '../pages/common/projects.ts';
@@ -47,7 +48,7 @@ export function TopBar({ generator, onGenerate }: { generator: Generator; onGene
     player.pause();
     setCutting(true);
   };
-  const [deleting, setDeleting] = useState(false); const [sharing, setSharing] = useState(false); const [unsaved, setUnsaved] = useState<string | null>(null); const [leaving, setLeaving] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false); const [sharing, setSharing] = useState(false); const [chapters, setChapters] = useState(false); const [unsaved, setUnsaved] = useState<string | null>(null); const [leaving, setLeaving] = useState<string | null>(null);
   const kit = project.brandSnapshot ?? kits?.find((k) => k.id === project.brandKitId);
   const { text, icon: SaveIcon } = snap.conflict ? SAVED.failed : SAVED[snap.save];
   const bad = text === 'Not saved'; const ready = generator.busy || !problems.size || project.scenes.some((s) => !problems.get(s.id)?.length);
@@ -93,6 +94,7 @@ export function TopBar({ generator, onGenerate }: { generator: Generator; onGene
       <MenuItem icon={<Languages size={15} />} onClick={then(() => leave(`translate?project=${encodeURIComponent(project.id)}`))}>Make a translated copy</MenuItem>
       <MenuItem icon={<Captions size={15} />} onClick={then(()=>captions())}>Export captions (SRT)</MenuItem>
       <MenuItem icon={<Captions size={15} />} onClick={then(()=>captions(true))}>Export WebVTT (.vtt)</MenuItem>
+      <MenuItem icon={<ListOrdered size={15} />} onClick={then(() => { player.pause(); setChapters(true); })}>Chapters</MenuItem>
       <MenuItem icon={<Image size={15} />} onClick={then(() => {
         player.pause();
         setCover({ index: sceneIndex, time: player.getSnapshot().time });
@@ -123,6 +125,7 @@ export function TopBar({ generator, onGenerate }: { generator: Generator; onGene
       {cover && <CoverPicker project={project} initial={cover} />}
     </Modal>
     <ShareDialog open={sharing} onClose={() => setSharing(false)} />
+    <ChaptersDialog open={chapters} onClose={() => setChapters(false)} />
     <Modal title="Move this project to the trash?" open={deleting} onClose={() => setDeleting(false)}>
       <p>"{project.title}" waits in the trash until you restore it or delete it for ever. Videos you already exported are kept.</p>
       {generator.busy ? <Notice tone="warn">This stops the current scene or export. A scene that was already sent may still be charged by your AI source.</Notice> : null}

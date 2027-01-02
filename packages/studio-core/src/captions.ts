@@ -90,7 +90,7 @@ export function sceneWords(scene: Scene): Word[] {
 const SENTENCE_END = /[.!?…。！？؟۔।]["'”’»)」』）]*$/u;
 /** Titles that come before a name, and letters with dots such as "U.S." or "e.g.". Their dot rarely ends a sentence. */
 const ABBREVIATION = /^["'“‘«(「『（]*(?:(?:Mr|Mrs|Ms|Dr|Prof|St|Mt|Gen|Col|Capt|Lt|Sgt|Sen|Rev|Hon|vs)\.|(?:\p{L}\.)+)$/u;
-const endsSentence = (word: string) => SENTENCE_END.test(word) && !ABBREVIATION.test(word);
+export const endsSentence = (word: string) => SENTENCE_END.test(word) && !ABBREVIATION.test(word);
 
 export interface Cue { words: Word[]; start: number; end: number; /** Set by hand, so it ends exactly there. */ exact?: boolean }
 export function buildCues(words: readonly Word[], maxChars = 42, maxSeconds = 5): Cue[] {

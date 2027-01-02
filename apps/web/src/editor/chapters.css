@@ -1,0 +1,7 @@
+.ed-chapters { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.ed-chapters p { margin: 0; }
+/* The padding leaves room for the focus ring, which a scrolling box cuts off. */
+.ed-chapters .ed-chapter-list { display: grid; gap: 8px; margin: -4px; padding: 4px; list-style: none; max-height: min(46dvh, 360px); overflow-y: auto; }
+.ed-chapters li { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); align-items: center; gap: 10px; }
+.ed-chapters time { font-variant-numeric: tabular-nums; font-weight: 600; text-align: end; }
+.ed-chapters .input { min-width: 0; }
