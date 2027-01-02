@@ -3,6 +3,7 @@ import { createProject, openStore } from '@openheygen/studio-core';
 import { editKit, pinBrand } from '../../brand/kits.ts';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { folderStore } from '../../projects/folders.ts';
+import { revision, saveRevision, series, versions, type Edition } from '../../templates/variables.ts';
 import { createBackup } from './create.ts';
 import { pack } from './format.ts';
 import { restoreBackup } from './restore.ts';
@@ -95,4 +96,25 @@ test('a picture type that can carry scripts is left out', async () => {
   const result = await restoreBackup(target, pack(manifest, [new Blob(['<a>'])]));
   expect(result.skipped).toBe(1);
   expect(await target.assets.list()).toEqual([]);
+});
+
+test('the versions of a template are still versions of one template after a restore', async () => {
+  const store = await openStore('versions-from');
+  const source = createProject('16:9', 'Weekly update');
+  source.scenes[0]!.script = 'Hello [team name].';
+  await store.projects.put(source);
+  const first = await saveRevision(store, source);
+  const second = await saveRevision(store, source, first);
+  const third = await saveRevision(store, source, second);
+  expect(versions(await store.projects.list(), third).map(revision)).toEqual([3, 2, 1]);
+
+  const target = await openStore('versions-to');
+  expect((await restoreBackup(target, await createBackup(store))).skipped).toBe(0);
+  const all: Edition[] = await target.projects.list();
+  const restored = all.find((p) => p.id === third.id)!;
+  expect(versions(all, restored).map(revision)).toEqual([3, 2, 1]);
+  expect(series(restored)).toBe(series(first));
+  // A project that never was a template version gets neither field.
+  expect(all.find((p) => p.id === source.id)).not.toHaveProperty('templateSeries');
+  expect(all.find((p) => p.id === source.id)).not.toHaveProperty('templateRevision');
 });

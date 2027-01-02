@@ -72,8 +72,9 @@ export async function restoreBackup(store: StudioStore, file: Blob): Promise<Res
   const people = avatars.map(({ id, name, photoAssetId }) => ({ id, name, photoAssetId }));
   for (const { entry, brandSnapshot } of projects) {
     let project: Project;
+    const saved = entry.project as Item | null;
     try {
-      const cast = new Set(items((entry.project as Item | null)?.scenes).map((s) => s.avatarId));
+      const cast = new Set(items(saved?.scenes).map((s) => s.avatarId));
       project = parseProjectData({ format: 'talking-video-project', version: 1, project: entry.project, assets: stubs, avatars: people.filter((p) => cast.has(p.id)) }).project;
     } catch { total.skipped++; continue; }
     await add(store.projects, {
@@ -83,6 +84,9 @@ export async function restoreBackup(store: StudioStore, file: Blob): Promise<Res
       brandKitId: brandSnapshot || kits.some((k) => k.id === entry.brandKitId) ? key(entry.brandKitId) || null : null,
       ...(brandSnapshot ? { brandSnapshot, brandVersion: brandSnapshot.revision ?? 1 } : {}),
       ...(entry.template === true ? { template: true } : {}),
+      // Which template a version belongs to, and its number. Without them every version comes back as a separate "version 1".
+      ...(key(saved?.templateSeries) ? { templateSeries: key(saved?.templateSeries) } : {}),
+      ...(Number.isSafeInteger(saved?.templateRevision) && (saved?.templateRevision as number) > 0 ? { templateRevision: saved?.templateRevision as number } : {}),
       ...(when(entry.trashedAt) ? { trashedAt: when(entry.trashedAt) } : {}),
     }, total);
   }
