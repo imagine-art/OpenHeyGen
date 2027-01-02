@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearAccess, initialize, workspace } from '../src/team/workspace.mjs';
+import { clearAccess, initialize, prune, workspace } from '../src/team/workspace.mjs';
 import { enforceBrand, validatePolicy } from '../src/team/brand-policy.mjs';
 
 function fixture(t) {
@@ -84,4 +84,22 @@ test('moderation interrupts an edit, records an appeal and applies retention to 
   assert.equal(run('b','board').projects.length,1);
   assert.deepEqual(run('b','board').history,[]);
   assert.match(run('a','board').history[0].action,/retention/);
+});
+
+test('a new reply is kept when the comment it answers reaches the retention age',t=>{
+  const {run,at,db}=fixture(t);
+  const day=86400000, minute=60000, opened=1000;
+  run('a','retention',{days:7},opened);
+  at('a','comment',{text:'Is the opening line approved?',scene:1},opened);
+  const parent=at('b','review',{},opened).comments[0].id;
+  at('b','comment',{text:'Not yet.',scene:1,parent},opened+day);
+  const answered=opened+7*day-10*minute;
+  at('b','comment',{text:'Yes, legal signed it off today.',scene:1,parent},answered);
+  const left=now=>{ prune(db,now); return at('a','review',{},now).comments.map(c=>c.text); };
+  assert.equal(left(answered+5*minute).length,3);
+  // The hourly clean-up after the opening comment turned seven days old.
+  assert.deepEqual(left(answered+65*minute),['Is the opening line approved?','Not yet.','Yes, legal signed it off today.']);
+  // Each reply goes at its own age. The opening comment goes with the last of them.
+  assert.deepEqual(left(opened+8*day+minute),['Is the opening line approved?','Yes, legal signed it off today.']);
+  assert.deepEqual(left(answered+7*day+minute),[]);
 });

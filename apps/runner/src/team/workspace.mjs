@@ -68,10 +68,13 @@ export function prune(db,now = Date.now()) {
   for (const {id,days} of db.prepare('SELECT o.id,coalesce(s.days,90) days FROM organization o LEFT JOIN oh_settings s ON s.team=o.id').all()) {
     const before = now - days*day;
     db.prepare('DELETE FROM oh_activity WHERE team=? AND at<?').run(id,before);
-    for (const table of ['oh_threads','oh_notifications']) {
-      db.prepare(`DELETE FROM ${table} WHERE at<? AND project IN
-        (SELECT d.id FROM oh_drafts d JOIN oh_folders f ON f.id=d.folder WHERE f.team=?)`).run(before,id);
-    }
+    const inTeam = '(SELECT d.id FROM oh_drafts d JOIN oh_folders f ON f.id=d.folder WHERE f.team=?)';
+    // Deleting an opening comment deletes its replies with it, however new they are. So old replies go first,
+    // and an opening comment stays for as long as a newer reply still needs it.
+    db.prepare(`DELETE FROM oh_threads WHERE parent IS NOT NULL AND at<? AND project IN ${inTeam}`).run(before,id);
+    db.prepare(`DELETE FROM oh_threads WHERE parent IS NULL AND at<? AND project IN ${inTeam}
+      AND NOT EXISTS (SELECT 1 FROM oh_threads reply WHERE reply.parent=oh_threads.id)`).run(before,id);
+    db.prepare(`DELETE FROM oh_notifications WHERE at<? AND project IN ${inTeam}`).run(before,id);
   }
 }
 
